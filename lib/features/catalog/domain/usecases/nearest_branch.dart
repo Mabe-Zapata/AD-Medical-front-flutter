@@ -62,4 +62,18 @@ List<Branch> nearestBranchesTo(
   return others.take(count).toList();
 }
 
+/// The [count] sedes with a position closest to ([latitude], [longitude]), nearest first. Sedes without
+/// coordinates are left out. Only this many are ever shown, so a long list never floods the map.
+List<Branch> closestBranches(
+  List<Branch> branches, {
+  required double latitude,
+  required double longitude,
+  int count = 5,
+}) {
+  final placed = branches.where((b) => b.hasCoordinates).toList();
+  double km(Branch b) => distanceKm(latitude, longitude, b.latitude!, b.longitude!);
+  placed.sort((a, b) => km(a).compareTo(km(b)));
+  return placed.take(count).toList();
+}
+
 double _radians(double degrees) => degrees * math.pi / 180;

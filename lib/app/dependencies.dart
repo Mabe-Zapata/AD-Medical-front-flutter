@@ -160,6 +160,7 @@ class AppDependencies {
     DateTime Function() now = DateTime.now,
     void Function(Uri)? openPage,
     EmbeddedCheckoutBuilder? embeddedCheckout,
+    DeviceLocationPort? deviceLocation,
   }) {
     late final SessionController session;
     final api = ApiClient(
@@ -186,7 +187,8 @@ class AppDependencies {
         save: SaveClinicalProfile(HttpClinicalProfileRepository(api)),
         load: LoadClinicalProfile(HttpClinicalProfileRepository(api)),
       ),
-      deviceLocation: const GeolocatorDeviceLocation(),
+      // The map asks for the position on load; tests pass a fake so no platform channel is awaited.
+      deviceLocation: deviceLocation ?? const GeolocatorDeviceLocation(),
       getCatalog: GetCatalog(
         services == null
             ? HttpCatalogRepository(
