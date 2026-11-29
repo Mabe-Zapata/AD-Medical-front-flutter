@@ -2,7 +2,7 @@
 /// Highest altitude the WHO 2024 haemoglobin table covers (its last band ends at 4999 m). Above it the
 /// adjustment is unknown, so a higher value could never be interpreted; the app refuses it up front.
 const maxAltitudeM = 4999;
-const maxCigarettesPerDay = 200;
+const maxCigarettesPerDay = 100;
 
 enum ProfileProblem { altitude, smoking, cigarettes }
 
