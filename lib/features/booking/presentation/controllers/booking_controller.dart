@@ -10,7 +10,9 @@ import 'package:medicalbooking_portal/features/booking/domain/policies/late_canc
 import 'package:medicalbooking_portal/features/booking/domain/usecases/get_day_slots.dart';
 import 'package:medicalbooking_portal/features/booking/domain/usecases/list_doctors.dart';
 import 'package:medicalbooking_portal/features/booking/domain/usecases/reserve_appointment.dart';
+import 'package:medicalbooking_portal/features/booking/domain/usecases/sede_choice.dart';
 import 'package:medicalbooking_portal/features/catalog/domain/entities/catalog.dart';
+import 'package:medicalbooking_portal/features/catalog/domain/repositories/device_location_port.dart';
 import 'package:medicalbooking_portal/features/lab_results/domain/entities/lab_order.dart';
 import 'package:medicalbooking_portal/features/lab_results/domain/usecases/get_my_lab_orders.dart';
 import 'package:medicalbooking_portal/shared/presentation/error_message.dart';
@@ -27,9 +29,15 @@ class BookingController extends ChangeNotifier {
     required this._getMyLabOrders,
     required this._session,
     required this.services,
+    required this.branches,
+    required this._devicePosition,
     String? initialServiceId,
-  }) : _service = services.firstWhere((s) => s.id == initialServiceId, orElse: () => services.first),
-       _day = branchToday();
+  }) : _service = services.firstWhere(
+         (s) => s.id == initialServiceId,
+         orElse: () => services.first,
+       ),
+       _day = branchToday(),
+       _sede = defaultSede(branches, null);
 
   static const daysAhead = 10;
 
@@ -46,8 +54,12 @@ class BookingController extends ChangeNotifier {
   final GetMyLabOrders _getMyLabOrders;
   final SessionController _session;
   final List<MedicalService> services;
+  final List<Branch> branches;
+  final Future<DevicePosition?> Function() _devicePosition;
 
   MedicalService _service;
+  Branch? _sede;
+  bool _sedeChosen = false;
   DateTime _day;
   List<Specialty> _specialties = const [];
   Specialty? _specialty;
@@ -72,13 +84,38 @@ class BookingController extends ChangeNotifier {
 
   MedicalService get service => _service;
   DateTime get day => _day;
-  List<DateTime> get days => [for (var i = 0; i < daysAhead; i++) branchToday().add(Duration(days: i))];
+  List<DateTime> get days => [
+    for (var i = 0; i < daysAhead; i++) branchToday().add(Duration(days: i)),
+  ];
   List<Specialty> get specialties => _specialties;
   Specialty? get specialty => _specialty;
   List<Doctor> get doctors => _doctors;
   Doctor? get doctor => _doctor;
   List<TimeSlot> get slots => _slots;
   TimeSlot? get selectedSlot => _selectedSlot;
+
+  /// The sedes the patient can choose from.
+  List<Branch> get sedes => branches;
+
+  /// The sede filter is shown only when there is more than one sede and the API places the times in them.
+  bool get sedeFilterAvailable =>
+      branches.length > 1 && _slots.any((slot) => slot.place != null);
+
+  /// The sede the times are filtered by. It starts with the sede nearest to the patient.
+  Branch? get sede => _sede;
+
+  /// The times of the chosen sede only.
+  List<TimeSlot> get visibleSlots => slotsInSede(_slots, _sede);
+
+  /// Other sedes where this doctor has free times on the day. Offered when the chosen sede has none.
+  List<SedeWithSlots> get sedesWithFreeTimes => [
+    for (final offer in sedesWithSlots(_slots, branches))
+      if (offer.sede.id != _sede?.id) offer,
+  ];
+
+  /// True when the doctor has free times on the day, but none in the chosen sede.
+  bool get noFreeTimesInSede =>
+      _sede != null && _slots.isNotEmpty && visibleSlots.isEmpty;
 
   /// Set when the last confirmation lost the slot to someone else.
   TimeSlot? get conflictedSlot => _conflictedSlot;
@@ -94,7 +131,10 @@ class BookingController extends ChangeNotifier {
   bool get loadingDoctors => _loadingDoctors;
   bool get loadingSlots => _loadingSlots;
   bool get submitting => _submitting;
-  bool get canConfirm => _selectedSlot != null && (!doctorFirst || _doctor != null) && !_submitting;
+  bool get canConfirm =>
+      _selectedSlot != null &&
+      (!doctorFirst || _doctor != null) &&
+      !_submitting;
 
   /// A consultation or a result review needs its doctor before the times; a lab sample does not.
   bool get doctorFirst => _service.needsDoctor || _service.requiresOrder;
@@ -108,7 +148,10 @@ class BookingController extends ChangeNotifier {
   /// The specialties the patient sees. A consultation has one fixed specialty (its service's own), so only that
   /// one is offered and it cannot be changed.
   List<Specialty> get specialtyChoices => _service.needsDoctor
-      ? [for (final specialty in _specialties) if (specialty.id == _service.specialtyId) specialty]
+      ? [
+          for (final specialty in _specialties)
+            if (specialty.id == _service.specialtyId) specialty,
+        ]
       : _specialties;
 
   Future<void> loadSpecialties() async {
@@ -123,12 +166,17 @@ class BookingController extends ChangeNotifier {
     }
     _loadingSpecialties = false;
     _notify();
-    if (_service.needsDoctor && _specialty == null) await _chooseServiceSpecialty();
+    if (_service.needsDoctor && _specialty == null) {
+      await _chooseServiceSpecialty();
+    }
   }
 
   /// Selects the consultation's own specialty, so its doctors load without asking the patient.
   Future<void> _chooseServiceSpecialty() async {
-    final match = [for (final specialty in _specialties) if (specialty.id == _service.specialtyId) specialty];
+    final match = [
+      for (final specialty in _specialties)
+        if (specialty.id == _service.specialtyId) specialty,
+    ];
     if (match.isEmpty) return;
     await selectSpecialty(match.first);
   }
@@ -173,7 +221,9 @@ class BookingController extends ChangeNotifier {
     _slots = const [];
     _notify();
     try {
-      final orders = patient == null ? const <LabOrder>[] : await _getMyLabOrders(patient.id);
+      final orders = patient == null
+          ? const <LabOrder>[]
+          : await _getMyLabOrders(patient.id);
       // The orders come newest first: the latest one that names its doctor is the review's order.
       LabOrder? latest;
       for (final order in orders) {
@@ -250,6 +300,34 @@ class BookingController extends ChangeNotifier {
     return loadSlots();
   }
 
+  /// Starts from the sede nearest to the patient. A sede the patient already picked is kept.
+  Future<void> chooseDefaultSede() async {
+    DevicePosition? position;
+    try {
+      position = await _devicePosition();
+    } catch (_) {
+      // A position that cannot be read leaves the first sede in place.
+      position = null;
+    }
+    if (_sedeChosen) return;
+    _sede = defaultSede(branches, position);
+    final selected = _selectedSlot;
+    if (selected != null && slotsInSede([selected], _sede).isEmpty) {
+      _selectedSlot = null;
+    }
+    _notify();
+  }
+
+  /// The patient picks a sede: the times are filtered to it and a previous choice of time is dropped.
+  void selectSede(Branch sede) {
+    _sede = sede;
+    _sedeChosen = true;
+    _selectedSlot = null;
+    _conflictedSlot = null;
+    _reserveError = null;
+    _notify();
+  }
+
   Future<void> selectDay(DateTime day) {
     _day = day;
     _selectedSlot = null;
@@ -276,7 +354,12 @@ class BookingController extends ChangeNotifier {
     _reserveError = null;
     _notify();
     try {
-      final result = await _reserveAppointment(patient: patient, service: _service, slot: slot, reason: reason);
+      final result = await _reserveAppointment(
+        patient: patient,
+        service: _service,
+        slot: slot,
+        reason: reason,
+      );
       _submitting = false;
       if (result is Reserved) {
         _notify();

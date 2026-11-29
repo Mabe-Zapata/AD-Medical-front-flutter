@@ -1,4 +1,5 @@
 import 'package:medicalbooking_portal/features/booking/domain/entities/appointment_doctor.dart';
+import 'package:medicalbooking_portal/features/booking/domain/entities/place.dart';
 import 'package:medicalbooking_portal/features/booking/domain/entities/time_slot.dart';
 import 'package:medicalbooking_portal/features/catalog/domain/entities/catalog.dart';
 
@@ -24,6 +25,7 @@ class Appointment {
     this.refundState,
     this.refundEligible,
     this.refundBlockReason,
+    this.place,
   });
 
   final String id;
@@ -51,6 +53,9 @@ class Appointment {
   /// The rule code that blocks the refund (CANCELACION_TARDIA, FUERA_DE_VENTANA...).
   final String? refundBlockReason;
 
+  /// Consultorio and sede where the appointment is attended; null when the listing does not say.
+  final Place? place;
+
   /// Patients and doctors may cancel until this long after the start; the API enforces the same rule.
   static const cancellationWindow = Duration(hours: 1);
 
@@ -68,6 +73,7 @@ class Appointment {
     String? refundState,
     bool? refundEligible,
     String? refundBlockReason,
+    Place? place,
   }) => Appointment(
     id: id,
     patientId: patientId,
@@ -82,5 +88,6 @@ class Appointment {
     refundState: refundState ?? this.refundState,
     refundEligible: refundEligible ?? this.refundEligible,
     refundBlockReason: refundBlockReason ?? this.refundBlockReason,
+    place: place ?? this.place,
   );
 }
