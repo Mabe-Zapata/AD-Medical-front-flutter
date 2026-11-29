@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:medicalbooking_portal/features/catalog/data/repositories/demo_device_location.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -39,7 +40,7 @@ void main() {
         );
       await tester.pumpWidget(
         MedicalBookingApp(
-          dependencies: AppDependencies.api(
+          dependencies: AppDependencies.api(deviceLocation: const DemoDeviceLocation(), 
             apiBaseUrl: 'http://api.test/api/v1',
             client: MockClient(
               (request) async => request.url.path == '/api/v1/public/services'
