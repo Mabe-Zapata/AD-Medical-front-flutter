@@ -41,8 +41,8 @@ class CatalogSection extends StatelessWidget {
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
                 child: const Text(
-                  'Estas son las pruebas que procesa el laboratorio. Reserva el servicio que corresponda y '
-                  'consulta el resultado en tu portal cuando esté validado.',
+                  'Estas son las pruebas que procesa el laboratorio. Reserva la toma de muestra del servicio que necesites. '
+                  'Los resultados llegan solo si tu médico ordenó el examen; entonces los verás en tu portal cuando esté validado.',
                   style: TextStyle(fontSize: 16, height: 1.6, color: Tokens.slate600),
                 ),
               ),
