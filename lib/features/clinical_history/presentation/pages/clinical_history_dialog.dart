@@ -8,8 +8,9 @@ import 'package:medicalbooking_portal/features/clinical_history/presentation/con
 import 'package:medicalbooking_portal/features/clinical_history/presentation/labels.dart';
 import 'package:medicalbooking_portal/features/clinical_history/presentation/widgets/declaration_form.dart';
 import 'package:medicalbooking_portal/features/clinical_history/presentation/widgets/history_entries.dart';
+import 'package:medicalbooking_portal/core/domain/personal_data.dart';
 import 'package:medicalbooking_portal/shared/presentation/atoms/section_label.dart';
-import 'package:medicalbooking_portal/shared/presentation/molecules/calendar_date_field.dart';
+import 'package:medicalbooking_portal/shared/presentation/molecules/date_lists_field.dart';
 import 'package:medicalbooking_portal/shared/presentation/error_message.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/error_banner.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/pagination_bar.dart';
@@ -189,35 +190,34 @@ class _ClinicalHistoryDialogState extends State<ClinicalHistoryDialog> {
           ],
         ),
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SizedBox(
-              width: 190,
-              child: CalendarDateField(
-                controller: _from,
-                label: 'Desde',
-                firstDate: _earliestDate,
-                lastDate: parseDay(_to.text.trim()) ?? _today,
-                optional: true,
-                onChanged: () => setState(() => _rangeFormatError = null),
-              ),
-            ),
-            SizedBox(
-              width: 190,
-              child: CalendarDateField(
-                controller: _to,
-                label: 'Hasta',
-                firstDate: parseDay(_from.text.trim()) ?? _earliestDate,
-                lastDate: _today,
-                optional: true,
-                onChanged: () => setState(() => _rangeFormatError = null),
-              ),
-            ),
-            OutlinedButton(onPressed: _applyDates, child: const Text('Aplicar fechas')),
-          ],
+        // Each date on its own full-width row, so its three lists keep a readable width.
+        DateListsField(
+          label: 'Desde',
+          value: parseDay(_from.text.trim()),
+          firstDate: _earliestDate,
+          lastDate: parseDay(_to.text.trim()) ?? _today,
+          optional: true,
+          onChanged: (date) => setState(() {
+            _from.text = date == null ? '' : isoDate(date);
+            _rangeFormatError = null;
+          }),
+        ),
+        const SizedBox(height: 14),
+        DateListsField(
+          label: 'Hasta',
+          value: parseDay(_to.text.trim()),
+          firstDate: parseDay(_from.text.trim()) ?? _earliestDate,
+          lastDate: _today,
+          optional: true,
+          onChanged: (date) => setState(() {
+            _to.text = date == null ? '' : isoDate(date);
+            _rangeFormatError = null;
+          }),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(onPressed: _applyDates, child: const Text('Aplicar fechas')),
         ),
         for (final problem in problems)
           Padding(

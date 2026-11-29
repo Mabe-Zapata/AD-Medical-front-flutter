@@ -107,7 +107,7 @@ void main() {
     await tapText(tester, find.text('Fumo'));
 
     await tapText(tester, find.text('Guardar perfil'));
-    expect(find.text('Escribe un número entre 0 y 200.'), findsOneWidget);
+    expect(find.text('Escribe un número entre 0 y 100.'), findsOneWidget);
 
     await tester.enterText(
       find.widgetWithText(TextField, 'Cigarrillos por día'),

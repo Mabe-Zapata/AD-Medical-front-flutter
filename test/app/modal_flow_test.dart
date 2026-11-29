@@ -48,6 +48,23 @@ void main() {
     await tester.enterText(field, text);
   }
 
+  /// Types [text] in the day (0), month (1) or year (2) list and picks the first match.
+  Future<void> pickDate(WidgetTester tester, int list, String text) async {
+    final field = find.descendant(of: find.byKey(const ValueKey('birth-date')), matching: find.byType(TextField)).at(list);
+    await tester.ensureVisible(field);
+    await tester.tap(field, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    // Some lists open already full; the others need the text typed to filter them.
+    if (find.byType(MenuItemButton).evaluate().isEmpty) {
+      await tester.enterText(field, text);
+      await tester.pumpAndSettle();
+    }
+    final item = find.widgetWithText(MenuItemButton, text).first;
+    await tester.ensureVisible(item);
+    await tester.tap(item);
+    await tester.pumpAndSettle();
+  }
+
   Future<void> tapText(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);
     await tester.pumpAndSettle();
@@ -64,11 +81,12 @@ void main() {
     await type(tester, 'Correo electrónico', 'ana@demo.test');
     await tapText(tester, find.byType(DropdownButtonFormField<String>));
     await tapText(tester, find.text('Cédula').last);
-    await type(tester, 'Número de documento', '1712345678');
+    await type(tester, 'Número de documento', '1710034065');
     await tapText(tester, find.text('Femenino'));
-    await tapText(tester, find.byKey(const ValueKey('birth-date')));
-    // The calendar opens on 1 January thirty years ago; accepting it picks that date.
-    await tapText(tester, find.byWidgetPredicate((w) => w is Text && w.data?.toLowerCase() == 'aceptar'));
+    // 1 January thirty years ago, typed into the day, month and year lists.
+    await pickDate(tester, 2, '${DateTime.now().year - 30}');
+    await pickDate(tester, 1, 'Enero');
+    await pickDate(tester, 0, '1');
     await type(tester, 'Contraseña', password);
     await type(tester, 'Confirmar', password);
     await tapText(tester, find.byType(CheckboxListTile).at(0));
@@ -188,7 +206,7 @@ void main() {
       await tapText(tester, find.widgetWithText(FilledButton, 'Crear cuenta'));
 
       expect(find.text('Escribe tus nombres.'), findsOneWidget);
-      expect(find.text('Escribe un correo válido.'), findsOneWidget);
+      expect(find.text('Escribe un correo válido, como nombre@dominio.com.'), findsOneWidget);
       expect(find.text('Mínimo 12 caracteres.'), findsOneWidget);
       expect(
         find.text('Debes aceptar los términos para crear la cuenta.'),
@@ -277,11 +295,11 @@ void main() {
         tester,
         find.widgetWithText(FilledButton, 'Iniciar sesión'),
       );
-      expect(find.text('Escribe un correo válido.'), findsOneWidget);
+      expect(find.text('Escribe un correo válido, como nombre@dominio.com.'), findsOneWidget);
 
       await type(tester, 'Correo electrónico', 'ana@demo.test');
       await tester.pumpAndSettle();
-      expect(find.text('Escribe un correo válido.'), findsNothing);
+      expect(find.text('Escribe un correo válido, como nombre@dominio.com.'), findsNothing);
     });
 
     testWidgets('wrong credentials are explained without technical wording', (

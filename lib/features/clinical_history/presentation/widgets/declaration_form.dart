@@ -4,7 +4,9 @@ import 'package:medicalbooking_portal/core/domain/app_error.dart';
 import 'package:medicalbooking_portal/features/clinical_history/domain/entities/patient_history.dart';
 import 'package:medicalbooking_portal/features/clinical_history/domain/policies/history_policy.dart';
 import 'package:medicalbooking_portal/features/clinical_history/presentation/labels.dart';
+import 'package:flutter/services.dart';
 import 'package:medicalbooking_portal/shared/presentation/atoms/gradient_button.dart';
+import 'package:medicalbooking_portal/shared/presentation/atoms/text_formatters.dart';
 import 'package:medicalbooking_portal/shared/presentation/error_message.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/calendar_date_field.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/error_banner.dart';
@@ -51,6 +53,7 @@ class _DeclarationFormState extends State<DeclarationForm> {
   CatalogOption? _substance;
   CatalogOption? _vaccine;
   String? _severity;
+  String? _doseUnit;
   String _type = 'PERSONAL';
   late final Future<List<CatalogOption>>? _options = _catalogOf[widget.kind] == null
       ? null
@@ -82,8 +85,28 @@ class _DeclarationFormState extends State<DeclarationForm> {
     super.dispose();
   }
 
-  /// The declaration as the form reads it now, and the problems the backend rules would report for it.
+  /// The declaration as the form reads it now, and every problem: the backend rules plus the spacing rule.
   ({Declaration declaration, Set<String> problems}) _draft() {
+    final draft = _declaration();
+    return (declaration: draft.declaration, problems: {...draft.problems, ..._edgeSpaceProblems()});
+  }
+
+  /// Text that starts or ends with spaces, among the text fields of the current kind.
+  Set<String> _edgeSpaceProblems() {
+    final fields = switch (widget.kind) {
+      HistoryKind.allergy => {'reaction': _reaction},
+      HistoryKind.antecedent => {'description': _description, 'relative': _relative, 'cie11': _cie11},
+      HistoryKind.medication => {'name': _name, 'dose': _dose, 'frequency': _frequency},
+      HistoryKind.vaccine => {'lot': _lot},
+      HistoryKind.problem => const <String, TextEditingController>{},
+    };
+    return {
+      for (final entry in fields.entries)
+        if (entry.value.text != entry.value.text.trim()) '${entry.key}Spaces',
+    };
+  }
+
+  ({Declaration declaration, Set<String> problems}) _declaration() {
     final today = widget.today;
     switch (widget.kind) {
       case HistoryKind.allergy:
@@ -105,14 +128,18 @@ class _DeclarationFormState extends State<DeclarationForm> {
         final start = _day(_startDate.text);
         final declaration = MedicationDeclaration(
           name: _name.text.trim(),
-          dose: _blankToNull(_dose.text),
+          dose: composeDose(_dose.text, _doseUnit),
           frequency: _blankToNull(_frequency.text),
           startDate: start,
         );
         final dateBroken = _startDate.text.trim().isNotEmpty && start == null;
         return (
           declaration: declaration,
-          problems: {...validateDeclaration(declaration, today), if (dateBroken) 'date'},
+          problems: {
+            ...validateDeclaration(declaration, today),
+            ...validateDoseParts(_dose.text, _doseUnit),
+            if (dateBroken) 'date',
+          },
         );
       case HistoryKind.vaccine:
         final date = _day(_date.text);
@@ -178,6 +205,7 @@ class _DeclarationFormState extends State<DeclarationForm> {
     _substance = null;
     _vaccine = null;
     _severity = null;
+    _doseUnit = null;
     _type = 'PERSONAL';
     _submitted = false;
     _generation++;
@@ -239,7 +267,12 @@ class _DeclarationFormState extends State<DeclarationForm> {
       error: _errorFor(problems, const ['severity']),
     ),
     _gap,
-    _text(_reaction, 'Reacción (opcional)', error: _errorFor(problems, const ['reaction'])),
+    _text(
+      _reaction,
+      'Reacción (opcional)',
+      error: _errorFor(problems, const ['reaction', 'reactionSpaces']),
+      maxLength: reactionMax,
+    ),
   ];
 
   List<Widget> _antecedentFields(Set<String> problems) => [
@@ -254,25 +287,68 @@ class _DeclarationFormState extends State<DeclarationForm> {
     _text(
       _description,
       'Descripción',
-      error: _errorFor(problems, const ['description']),
+      error: _errorFor(problems, const ['description', 'descriptionSpaces']),
       maxLines: 3,
+      maxLength: descriptionMax,
     ),
     _gap,
-    _text(_relative, 'Familiar (solo si es familiar)', error: _errorFor(problems, const ['relative'])),
+    _text(
+      _relative,
+      'Familiar (solo si es familiar)',
+      error: _errorFor(problems, const ['relative', 'relativeSpaces']),
+      maxLength: relativeMax,
+    ),
     _gap,
     _text(
       _cie11,
       'Código CIE-11 (opcional, por ejemplo BA00)',
-      error: _errorFor(problems, const ['cie11']),
+      error: _errorFor(problems, const ['cie11', 'cie11Spaces']),
+      maxLength: 12,
     ),
   ];
 
   List<Widget> _medicationFields(Set<String> problems) => [
-    _text(_name, 'Medicamento', error: _errorFor(problems, const ['name'])),
+    _text(
+      _name,
+      'Medicamento',
+      error: _errorFor(problems, const ['name', 'nameSpaces']),
+      maxLength: nameMax,
+    ),
     _gap,
-    _text(_dose, 'Dosis (opcional)', error: _errorFor(problems, const ['dose'])),
+    Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 5,
+          child: _text(
+            _dose,
+            'Cantidad (opcional, ej. 0.5)',
+            error: _errorFor(problems, const ['doseQuantity', 'dose', 'doseSpaces']),
+            maxLength: 8,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            formatters: const [DecimalQuantityFormatter()],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 7,
+          child: _dropdown<String>(
+            label: 'Unidad',
+            value: _doseUnit,
+            items: [for (final unit in doseUnits) (unit, unit)],
+            onChanged: (v) => setState(() => _doseUnit = v),
+            error: _errorFor(problems, const ['doseUnit']),
+          ),
+        ),
+      ],
+    ),
     _gap,
-    _text(_frequency, 'Frecuencia (opcional)', error: _errorFor(problems, const ['frequency'])),
+    _text(
+      _frequency,
+      'Frecuencia (opcional, por ejemplo cada 8 horas)',
+      error: _errorFor(problems, const ['frequency', 'frequencySpaces']),
+      maxLength: doseMax,
+    ),
     _gap,
     _dateField(
       _startDate,
@@ -295,6 +371,8 @@ class _DeclarationFormState extends State<DeclarationForm> {
       'Número de dosis (1 a 10)',
       error: _errorFor(problems, const ['doseNumber']),
       keyboardType: TextInputType.number,
+      maxLength: 2,
+      formatters: [FilteringTextInputFormatter.digitsOnly],
     ),
     _gap,
     _dateField(
@@ -303,7 +381,12 @@ class _DeclarationFormState extends State<DeclarationForm> {
       error: _errorFor(problems, const ['date', 'future']),
     ),
     _gap,
-    _text(_lot, 'Lote (opcional)', error: _errorFor(problems, const ['lot'])),
+    _text(
+      _lot,
+      'Lote (opcional)',
+      error: _errorFor(problems, const ['lot', 'lotSpaces']),
+      maxLength: lotMax,
+    ),
   ];
 
   static const _gap = SizedBox(height: 14);
@@ -322,16 +405,21 @@ class _DeclarationFormState extends State<DeclarationForm> {
     );
   }
 
+  /// A text field with its counter, no emoji and no leading spaces; [formatters] add the rules of that field.
   Widget _text(
     TextEditingController controller,
     String label, {
     String? error,
     int maxLines = 1,
+    int? maxLength,
     TextInputType? keyboardType,
+    List<TextInputFormatter> formatters = const [],
   }) => TextField(
     controller: controller,
     maxLines: maxLines,
+    maxLength: maxLength,
     keyboardType: keyboardType,
+    inputFormatters: [const NoEmojiFormatter(), const NoLeadingSpacesFormatter(), ...formatters],
     onChanged: (_) => setState(() {}),
     decoration: InputDecoration(labelText: label, errorText: error),
   );

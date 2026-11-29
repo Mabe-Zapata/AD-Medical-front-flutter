@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Password input with a show/hide toggle.
 class PasswordField extends StatefulWidget {
@@ -11,6 +12,8 @@ class PasswordField extends StatefulWidget {
     this.prefixIcon,
     this.onChanged,
     this.onSubmitted,
+    this.inputFormatters,
+    this.maxLength,
   });
 
   final TextEditingController controller;
@@ -20,6 +23,8 @@ class PasswordField extends StatefulWidget {
   final IconData? prefixIcon;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+  final List<TextInputFormatter>? inputFormatters;
+  final int? maxLength;
 
   @override
   State<PasswordField> createState() => _PasswordFieldState();
@@ -34,6 +39,8 @@ class _PasswordFieldState extends State<PasswordField> {
     obscureText: _hidden,
     onChanged: widget.onChanged,
     onSubmitted: widget.onSubmitted,
+    inputFormatters: widget.inputFormatters,
+    maxLength: widget.maxLength,
     decoration: InputDecoration(
       labelText: widget.label,
       errorText: widget.errorText,

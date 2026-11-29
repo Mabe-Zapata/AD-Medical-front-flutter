@@ -249,26 +249,33 @@ void main() {
           entry.value,
         );
       }
+      await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButtonFormField<String>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cédula').last);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, 'Número de documento'),
-        '1712345678',
+        '1710034065',
       );
       await tester.ensureVisible(find.text('Femenino'));
       await tester.tap(find.text('Femenino'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const ValueKey('birth-date')));
-      await tester.tap(find.byKey(const ValueKey('birth-date')));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byWidgetPredicate(
-          (w) => w is Text && w.data?.toLowerCase() == 'aceptar',
-        ),
-      );
-      await tester.pumpAndSettle();
+      for (final (list, text) in [
+        (2, '${DateTime.now().year - 30}'),
+        (1, 'Enero'),
+        (0, '1'),
+      ]) {
+        final field = find.descendant(of: find.byKey(const ValueKey('birth-date')), matching: find.byType(TextField)).at(list);
+        await tester.ensureVisible(field);
+        await tester.tap(field);
+        await tester.pumpAndSettle();
+        await tester.enterText(field, text);
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(MenuItemButton, text).first);
+        await tester.pumpAndSettle();
+      }
       for (final index in [0, 1]) {
         await tester.ensureVisible(find.byType(CheckboxListTile).at(index));
         await tester.tap(find.byType(CheckboxListTile).at(index));
@@ -289,7 +296,7 @@ void main() {
         'first_name': 'Ana',
         'last_name': 'Pérez',
         'tipo_documento': 'CEDULA',
-        'numero_documento': '1712345678',
+        'numero_documento': '1710034065',
         'sexo': 'F',
         'fecha_nacimiento': isoDate(DateTime(DateTime.now().year - 30, 1, 1)),
       });

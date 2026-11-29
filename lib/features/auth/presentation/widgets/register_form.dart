@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:medicalbooking_portal/core/design/tokens.dart';
+import 'package:medicalbooking_portal/core/domain/contact_rules.dart';
 import 'package:medicalbooking_portal/core/domain/personal_data.dart';
 import 'package:medicalbooking_portal/features/auth/domain/entities/new_patient_account.dart';
 import 'package:medicalbooking_portal/features/auth/domain/policies/registration_policy.dart';
+import 'package:medicalbooking_portal/features/auth/presentation/widgets/registration_inputs.dart';
 import 'package:medicalbooking_portal/features/auth/presentation/widgets/registration_messages.dart';
 import 'package:medicalbooking_portal/shared/presentation/atoms/strength_bar.dart';
+import 'package:medicalbooking_portal/shared/presentation/atoms/text_formatters.dart';
 import 'package:medicalbooking_portal/shared/presentation/error_message.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/error_banner.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/password_field.dart';
@@ -49,30 +52,44 @@ class _RegisterFormState extends State<RegisterForm> {
     super.dispose();
   }
 
-  NewPatientAccount _account() {
-    return NewPatientAccount(
-      firstName: _firstName.text,
-      lastName: _lastName.text,
-      email: _email.text,
-      password: _password.text,
-      documentType: _documentType,
-      documentNumber: _documentNumber.text,
-      phone: _phone.text,
-      sex: _sex,
-      birthDate: _birthDate,
-    ).normalized();
-  }
+  /// As typed: names and password are checked exactly as entered.
+  NewPatientAccount _typed() => NewPatientAccount(
+    firstName: _firstName.text,
+    lastName: _lastName.text,
+    email: _email.text,
+    password: _password.text,
+    documentType: _documentType,
+    documentNumber: _documentNumber.text,
+    phone: _phone.text,
+    sex: _sex,
+    birthDate: _birthDate,
+  );
 
-  Set<RegistrationProblem> get _problems => registrationProblems(_account()).toSet();
+  Set<RegistrationProblem> get _problems => registrationProblems(_typed()).toSet();
 
   String? _error(RegistrationProblem problem) =>
       _submitted && _problems.contains(problem) ? registrationMessage(problem) : null;
+
+  /// The first password rule broken, so one message shows at a time under the field.
+  String? _passwordError() {
+    for (final problem in [
+      RegistrationProblem.passwordLength,
+      RegistrationProblem.passwordSpaces,
+      RegistrationProblem.passwordEmoji,
+    ]) {
+      final message = _error(problem);
+      if (message != null) return message;
+    }
+    return null;
+  }
 
   bool get _mismatch => _confirm.text.isNotEmpty && _confirm.text != _password.text;
 
   void _submit() {
     setState(() => _submitted = true);
-    if (_problems.isEmpty && !_mismatch && _confirm.text.isNotEmpty && _terms && _dataUse) widget.onSubmit(_account());
+    if (_problems.isEmpty && !_mismatch && _confirm.text.isNotEmpty && _terms && _dataUse) {
+      widget.onSubmit(_typed().normalized());
+    }
   }
 
   @override
@@ -94,12 +111,16 @@ class _RegisterFormState extends State<RegisterForm> {
             TextField(
               controller: _firstName,
               textCapitalization: TextCapitalization.words,
+              maxLength: maxNameLength,
+              inputFormatters: const [PersonNameFormatter()],
               decoration: InputDecoration(labelText: 'Nombres', errorText: _error(RegistrationProblem.firstName)),
               onChanged: (_) => setState(() {}),
             ),
             TextField(
               controller: _lastName,
               textCapitalization: TextCapitalization.words,
+              maxLength: maxNameLength,
+              inputFormatters: const [PersonNameFormatter()],
               decoration: InputDecoration(labelText: 'Apellidos', errorText: _error(RegistrationProblem.lastName)),
               onChanged: (_) => setState(() {}),
             ),
@@ -108,6 +129,8 @@ class _RegisterFormState extends State<RegisterForm> {
           TextField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
+            maxLength: maxEmailLength,
+            inputFormatters: emailFormatters,
             decoration: InputDecoration(
               labelText: 'Correo electrónico',
               prefixIcon: const Icon(Icons.mail_outline, size: 20),
@@ -124,10 +147,16 @@ class _RegisterFormState extends State<RegisterForm> {
                 DropdownMenuItem(value: 'CEDULA', child: Text('Cédula')),
                 DropdownMenuItem(value: 'PASAPORTE', child: Text('Pasaporte')),
               ],
-              onChanged: (value) => setState(() => _documentType = value),
+              onChanged: (value) {
+                // A number typed for one document type is not valid for the other.
+                _documentNumber.clear();
+                setState(() => _documentType = value);
+              },
             ),
             TextField(
               controller: _documentNumber,
+              maxLength: documentMaxLength(_documentType),
+              inputFormatters: documentFormatters(_documentType),
               decoration: InputDecoration(
                 labelText: 'Número de documento',
                 errorText: _error(RegistrationProblem.document),
@@ -139,6 +168,8 @@ class _RegisterFormState extends State<RegisterForm> {
           TextField(
             controller: _phone,
             keyboardType: TextInputType.phone,
+            maxLength: phoneDigits,
+            inputFormatters: phoneFormatters,
             decoration: InputDecoration(
               labelText: 'Teléfono (opcional)',
               prefixIcon: const Icon(Icons.phone_outlined, size: 20),
@@ -180,22 +211,25 @@ class _RegisterFormState extends State<RegisterForm> {
             ),
           ),
           const SizedBox(height: _gap),
-          pair(
-            PasswordField(
-              controller: _password,
-              label: 'Contraseña',
-              errorText: _error(RegistrationProblem.passwordLength),
-              onChanged: (_) => setState(() {}),
-            ),
-            PasswordField(
-              controller: _confirm,
-              label: 'Confirmar',
-              errorText: _mismatch
-                  ? 'Las contraseñas no coinciden.'
-                  : (_submitted && _confirm.text.isEmpty ? 'Repite la contraseña.' : null),
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _submit(),
-            ),
+          PasswordField(
+            controller: _password,
+            label: 'Contraseña',
+            maxLength: maxPasswordLength,
+            inputFormatters: const [NoEmojiFormatter()],
+            errorText: _passwordError(),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: _gap),
+          PasswordField(
+            controller: _confirm,
+            label: 'Confirmar',
+            maxLength: maxPasswordLength,
+            inputFormatters: const [NoEmojiFormatter()],
+            errorText: _mismatch
+                ? 'Las contraseñas no coinciden.'
+                : (_submitted && _confirm.text.isEmpty ? 'Repite la contraseña.' : null),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _submit(),
           ),
           const SizedBox(height: 10),
           StrengthBar(level: passwordStrength(_password.text)),

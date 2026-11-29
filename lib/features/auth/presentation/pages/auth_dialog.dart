@@ -3,6 +3,7 @@ import 'package:medicalbooking_portal/app/app_scope.dart';
 import 'package:medicalbooking_portal/app/routes.dart';
 import 'package:medicalbooking_portal/core/design/tokens.dart';
 import 'package:medicalbooking_portal/core/domain/app_error.dart';
+import 'package:medicalbooking_portal/core/domain/contact_rules.dart';
 import 'package:medicalbooking_portal/features/auth/domain/entities/new_patient_account.dart';
 import 'package:medicalbooking_portal/features/auth/presentation/widgets/login_form.dart';
 import 'package:medicalbooking_portal/features/auth/presentation/widgets/register_form.dart';
@@ -92,7 +93,7 @@ class _AuthDialogState extends State<AuthDialog> {
     final email = _email.text.trim();
     final emailError = email.isEmpty
         ? 'Escribe tu correo electrónico.'
-        : (RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email) ? null : 'Escribe un correo válido.');
+        : (isValidEmail(email) ? null : 'Escribe un correo válido, como nombre@dominio.com.');
     final passwordError = _password.text.isEmpty ? 'Escribe tu contraseña.' : null;
     if (emailError != null || passwordError != null) {
       setState(() {
