@@ -33,14 +33,32 @@ class DemoAppointmentRepository implements AppointmentRepository {
     await _db.simulateLatency();
     final doctor = doctorId ?? _doctors.first.id;
     final window = _windowOf(serviceId);
+    if (window == 'MANANA') return _sampleSlots(day, doctor);
     return [
       for (var i = 0; i < DemoDatabase.slotsPerDay; i++)
-        if (window == null || _inWindow(8 + i ~/ 2, window))
+        if (window == null || _inAfternoon(8 + i ~/ 2))
           _db.slotForDoctor(day, 8 + i ~/ 2, i.isEven ? 0 : 30, doctorId: doctor),
     ];
   }
 
-  /// Same windows as the backend: sample collection 08:00 to 10:00, consultations from 12:00.
+  /// Sample collection as the backend offers it: 15-minute steps, 08:00 to 12:00, Monday to Saturday.
+  List<TimeSlot> _sampleSlots(DateTime day, String doctor) {
+    if (day.weekday == DateTime.sunday) return const [];
+    return [
+      for (var minutes = 8 * 60; minutes < 12 * 60; minutes += 15)
+        _shortened(_db.slotForDoctor(day, minutes ~/ 60, minutes % 60, doctorId: doctor)),
+    ];
+  }
+
+  static TimeSlot _shortened(TimeSlot slot) => TimeSlot(
+    id: slot.id,
+    startUtc: slot.startUtc,
+    endUtc: slot.startUtc.add(const Duration(minutes: 15)),
+    status: slot.status,
+    doctorId: slot.doctorId,
+  );
+
+  /// Same windows as the backend: sample collection until 12:00, consultations from 12:00.
   String? _windowOf(String? serviceId) {
     if (serviceId == null) return null;
     final service = _db.services.where((item) => item.id == serviceId).firstOrNull;
@@ -48,7 +66,7 @@ class DemoAppointmentRepository implements AppointmentRepository {
     return service.name.startsWith('Toma de muestra') ? 'MANANA' : 'TARDE';
   }
 
-  static bool _inWindow(int hour, String window) => window == 'MANANA' ? hour >= 8 && hour < 10 : hour >= 12 && hour < 17;
+  static bool _inAfternoon(int hour) => hour >= 12 && hour < 17;
 
   @override
   Future<List<Specialty>> specialties() async {
@@ -87,7 +105,11 @@ class DemoAppointmentRepository implements AppointmentRepository {
       id: _db.nextAppointmentId(),
       patientId: patientId,
       service: service,
-      slot: DemoDatabase.buildSlot(fresh.startUtc, SlotStatus.reserved),
+      slot: DemoDatabase.buildSlot(
+        fresh.startUtc,
+        SlotStatus.reserved,
+        length: slot.endUtc.difference(slot.startUtc),
+      ),
       status: AppointmentStatus.pendingPayment,
       reason: reason,
       bookedAt: now,

@@ -120,12 +120,8 @@ class DemoDatabase {
 
   static String slotId(DateTime startUtc) => 'slot-${startUtc.millisecondsSinceEpoch}';
 
-  static TimeSlot buildSlot(DateTime startUtc, SlotStatus status) => TimeSlot(
-    id: slotId(startUtc),
-    startUtc: startUtc,
-    endUtc: startUtc.add(const Duration(minutes: 30)),
-    status: status,
-  );
+  static TimeSlot buildSlot(DateTime startUtc, SlotStatus status, {Duration length = const Duration(minutes: 30)}) =>
+      TimeSlot(id: slotId(startUtc), startUtc: startUtc, endUtc: startUtc.add(length), status: status);
 
   /// A demo slot of [doctorId]: the same time can exist for two doctors, so the id includes the doctor.
   TimeSlot slotForDoctor(DateTime day, int hour, int minute, {required String doctorId}) {
