@@ -42,6 +42,8 @@ String problemText(String key) => switch (key) {
   'cie11' => 'Escribe un código CIE-11 válido, por ejemplo BA00.',
   'name' => 'Escribe el medicamento (150 caracteres como máximo).',
   'dose' => 'La dosis es demasiado larga (80 caracteres como máximo).',
+  'doseQuantity' => 'Escribe una cantidad de 0.1 a 10000, con hasta 2 decimales (por ejemplo 0.5 o 2.25).',
+  'doseUnit' => 'Elige la unidad de la dosis, o borra la cantidad.',
   'frequency' => 'La frecuencia es demasiado larga (80 caracteres como máximo).',
   'vaccineCode' => 'Elige la vacuna.',
   'doseNumber' => 'La dosis va del 1 al 10.',
@@ -50,6 +52,7 @@ String problemText(String key) => switch (key) {
   'date' => 'Usa el formato año-mes-día, por ejemplo 2026-03-10.',
   'order' => 'La fecha final es anterior a la inicial.',
   'span' => 'El rango no puede pasar de 366 días.',
+  _ when key.endsWith('Spaces') => 'No empieces ni termines con espacios.',
   _ => 'Revisa este dato.',
 };
 
