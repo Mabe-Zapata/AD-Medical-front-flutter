@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:medicalbooking_portal/core/design/tokens.dart';
+import 'package:medicalbooking_portal/core/domain/input_rules.dart';
+import 'package:medicalbooking_portal/shared/presentation/atoms/rule_formatter.dart';
 import 'package:medicalbooking_portal/shared/presentation/atoms/gradient_button.dart';
 import 'package:medicalbooking_portal/features/payments/domain/entities/refund.dart';
 
@@ -82,6 +84,7 @@ class _RefundDialogState extends State<RefundDialog> {
               const SizedBox(height: 8),
               TextField(
                 controller: _text,
+                inputFormatters: [RuleFormatter(stripEmoji)],
                 maxLength: 500,
                 maxLines: 3,
                 decoration: const InputDecoration(labelText: 'Cuéntanos más (opcional)'),

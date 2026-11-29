@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:medicalbooking_portal/core/design/tokens.dart';
+import 'package:medicalbooking_portal/core/domain/input_rules.dart';
 import 'package:medicalbooking_portal/core/domain/personal_data.dart';
 import 'package:medicalbooking_portal/features/auth/domain/entities/new_patient_account.dart';
 import 'package:medicalbooking_portal/features/auth/domain/policies/registration_policy.dart';
 import 'package:medicalbooking_portal/features/auth/presentation/widgets/registration_messages.dart';
+import 'package:medicalbooking_portal/shared/presentation/atoms/rule_formatter.dart';
+
 import 'package:medicalbooking_portal/shared/presentation/atoms/strength_bar.dart';
 import 'package:medicalbooking_portal/shared/presentation/error_message.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/error_banner.dart';
@@ -11,6 +14,11 @@ import 'package:medicalbooking_portal/shared/presentation/molecules/password_fie
 import 'package:medicalbooking_portal/shared/presentation/molecules/personal_data_fields.dart';
 
 const _gap = 14.0;
+
+/// Limits the API enforces (`RegisterRequest`); the field refuses more characters before the server would.
+const _nameMax = 100;
+const _emailMax = 255;
+
 
 /// Fields of the sign-up modal. It keeps its own field state and validation messages; the container
 /// only receives a complete [NewPatientAccount] through [onSubmit] and reports [busy] and [error].
@@ -94,12 +102,18 @@ class _RegisterFormState extends State<RegisterForm> {
             TextField(
               controller: _firstName,
               textCapitalization: TextCapitalization.words,
+              inputFormatters: [RuleFormatter(sanitizePersonName)],
+              maxLength: _nameMax,
+              buildCounter: hiddenCounter,
               decoration: InputDecoration(labelText: 'Nombres', errorText: _error(RegistrationProblem.firstName)),
               onChanged: (_) => setState(() {}),
             ),
             TextField(
               controller: _lastName,
               textCapitalization: TextCapitalization.words,
+              inputFormatters: [RuleFormatter(sanitizePersonName)],
+              maxLength: _nameMax,
+              buildCounter: hiddenCounter,
               decoration: InputDecoration(labelText: 'Apellidos', errorText: _error(RegistrationProblem.lastName)),
               onChanged: (_) => setState(() {}),
             ),
@@ -108,6 +122,9 @@ class _RegisterFormState extends State<RegisterForm> {
           TextField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
+            inputFormatters: [RuleFormatter(sanitizeEmail)],
+            maxLength: _emailMax,
+            buildCounter: hiddenCounter,
             decoration: InputDecoration(
               labelText: 'Correo electrónico',
               prefixIcon: const Icon(Icons.mail_outline, size: 20),
@@ -124,10 +141,17 @@ class _RegisterFormState extends State<RegisterForm> {
                 DropdownMenuItem(value: 'CEDULA', child: Text('Cédula')),
                 DropdownMenuItem(value: 'PASAPORTE', child: Text('Pasaporte')),
               ],
-              onChanged: (value) => setState(() => _documentType = value),
+              onChanged: (value) => setState(() {
+                _documentType = value;
+                // A number typed for the other document type is cleaned to the new rule at once.
+                _documentNumber.text = sanitizeDocumentNumber(value, _documentNumber.text);
+              }),
             ),
             TextField(
               controller: _documentNumber,
+              inputFormatters: [RuleFormatter((text) => sanitizeDocumentNumber(_documentType, text))],
+              maxLength: _documentType == 'PASAPORTE' ? passportMaxLength : cedulaLength,
+              buildCounter: hiddenCounter,
               decoration: InputDecoration(
                 labelText: 'Número de documento',
                 errorText: _error(RegistrationProblem.document),
@@ -139,6 +163,9 @@ class _RegisterFormState extends State<RegisterForm> {
           TextField(
             controller: _phone,
             keyboardType: TextInputType.phone,
+            inputFormatters: [RuleFormatter(sanitizePhone)],
+            maxLength: phoneMaxLength,
+            buildCounter: hiddenCounter,
             decoration: InputDecoration(
               labelText: 'Teléfono (opcional)',
               prefixIcon: const Icon(Icons.phone_outlined, size: 20),
@@ -184,12 +211,14 @@ class _RegisterFormState extends State<RegisterForm> {
             PasswordField(
               controller: _password,
               label: 'Contraseña',
+              inputFormatters: [RuleFormatter(stripEmoji)],
               errorText: _error(RegistrationProblem.passwordLength),
               onChanged: (_) => setState(() {}),
             ),
             PasswordField(
               controller: _confirm,
               label: 'Confirmar',
+              inputFormatters: [RuleFormatter(stripEmoji)],
               errorText: _mismatch
                   ? 'Las contraseñas no coinciden.'
                   : (_submitted && _confirm.text.isEmpty ? 'Repite la contraseña.' : null),

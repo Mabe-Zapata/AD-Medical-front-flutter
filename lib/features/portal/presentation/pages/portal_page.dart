@@ -1,4 +1,6 @@
+import 'package:medicalbooking_portal/core/domain/input_rules.dart';
 import 'package:medicalbooking_portal/shared/presentation/atoms/gradient_button.dart';
+import 'package:medicalbooking_portal/shared/presentation/atoms/rule_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:medicalbooking_portal/features/payments/domain/entities/checkout_start.dart';
 import 'package:medicalbooking_portal/features/payments/presentation/pages/payment_dialog.dart';
@@ -144,6 +146,7 @@ class _CancelDialogState extends State<_CancelDialog> {
             const SizedBox(height: 20),
             TextField(
               controller: _reason,
+              inputFormatters: [RuleFormatter(stripEmoji)],
               maxLength: _maxReasonLength,
               maxLines: 3,
               decoration: const InputDecoration(

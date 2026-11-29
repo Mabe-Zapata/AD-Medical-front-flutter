@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:medicalbooking_portal/app/app_scope.dart';
 import 'package:medicalbooking_portal/app/routes.dart';
 import 'package:medicalbooking_portal/core/design/tokens.dart';
+import 'package:medicalbooking_portal/core/domain/input_rules.dart';
 import 'package:medicalbooking_portal/core/format/es_format.dart';
 import 'package:medicalbooking_portal/core/time/branch_time.dart';
 import 'package:medicalbooking_portal/features/booking/domain/entities/appointment.dart';
@@ -10,6 +11,7 @@ import 'package:medicalbooking_portal/features/booking/domain/usecases/reserve_a
 import 'package:medicalbooking_portal/features/booking/presentation/controllers/booking_controller.dart';
 import 'package:medicalbooking_portal/features/booking/presentation/widgets/booking_aside.dart';
 import 'package:medicalbooking_portal/features/booking/presentation/widgets/booking_summary.dart';
+import 'package:medicalbooking_portal/shared/presentation/atoms/rule_formatter.dart';
 import 'package:medicalbooking_portal/features/booking/presentation/widgets/service_picker.dart';
 import 'package:medicalbooking_portal/features/booking/presentation/widgets/slot_picker.dart';
 import 'package:medicalbooking_portal/features/booking/presentation/widgets/specialty_doctor_picker.dart';
@@ -182,6 +184,7 @@ class _BookingFlowState extends State<_BookingFlow> {
                 const SizedBox(height: 6),
                 TextField(
                   controller: _reason,
+                  inputFormatters: [RuleFormatter(stripEmoji)],
                   maxLength: ReserveAppointment.maxReasonLength,
                   decoration: const InputDecoration(hintText: 'Ej.: control de glucosa en ayunas', counterText: ''),
                 ),

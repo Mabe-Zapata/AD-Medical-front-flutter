@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:medicalbooking_portal/app/app_scope.dart';
 import 'package:medicalbooking_portal/app/routes.dart';
 import 'package:medicalbooking_portal/core/design/tokens.dart';
+import 'package:medicalbooking_portal/core/domain/input_rules.dart';
 import 'package:medicalbooking_portal/shared/presentation/atoms/gradient_button.dart';
+import 'package:medicalbooking_portal/shared/presentation/atoms/rule_formatter.dart';
 import 'package:medicalbooking_portal/shared/presentation/atoms/section_label.dart';
 import 'package:medicalbooking_portal/shared/presentation/error_message.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/error_banner.dart';
@@ -76,6 +78,9 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
       TextField(
         controller: _email,
         keyboardType: TextInputType.emailAddress,
+        inputFormatters: [RuleFormatter(sanitizeEmail)],
+        maxLength: 255,
+        buildCounter: hiddenCounter,
         onSubmitted: (_) => _send(),
         decoration: const InputDecoration(
           labelText: 'Correo electrónico',

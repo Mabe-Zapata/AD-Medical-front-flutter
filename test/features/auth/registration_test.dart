@@ -90,10 +90,32 @@ void main() {
       expect(registrationProblems(_with(documentType: 'PASAPORTE', documentNumber: 'AB123456'), now: _today), isEmpty);
     });
 
-    test('the phone is optional, and when given it has 7 to 15 digits', () {
+    test('a name is letters only, in the staff app rule: digits and symbols refuse the account', () {
+      expect(
+        registrationProblems(_account().copyWith(firstName: 'Ana1'), now: _today),
+        [RegistrationProblem.firstName],
+      );
+      expect(
+        registrationProblems(_account().copyWith(lastName: 'Pérez.'), now: _today),
+        [RegistrationProblem.lastName],
+      );
+    });
+
+    test('an email needs a domain of two letters or more, as the staff app checks it', () {
+      expect(registrationProblems(_account(email: 'ana@demo.c'), now: _today), [RegistrationProblem.email]);
+      expect(registrationProblems(_account(email: 'ana@demo.test'), now: _today), isEmpty);
+    });
+
+    test('the phone is optional, and when given it has 7 to 10 digits', () {
       expect(registrationProblems(_with(phone: null), now: _today), isEmpty);
-      expect(registrationProblems(_with(phone: '+593 99-123 4567'), now: _today), isEmpty);
+      expect(registrationProblems(_with(phone: '099 123-4567'), now: _today), isEmpty);
       expect(registrationProblems(_with(phone: '12'), now: _today), [RegistrationProblem.phone]);
+      expect(registrationProblems(_with(phone: '09912345678'), now: _today), [RegistrationProblem.phone]);
+    });
+
+    test('a passport has at most 13 characters, a cédula exactly 10 digits', () {
+      expect(registrationProblems(_with(documentType: 'PASAPORTE', documentNumber: 'AB12345678901'), now: _today), isEmpty);
+      expect(registrationProblems(_with(documentType: 'PASAPORTE', documentNumber: 'AB123456789012'), now: _today), [RegistrationProblem.document]);
     });
 
     test('the password minimum is the one the backend enforces', () {
@@ -140,8 +162,8 @@ void main() {
     });
 
     test('a phone is sent only when it is given', () async {
-      final body = await sent(NewPatientAccount(firstName: 'Ana', lastName: 'Pérez', email: 'ana@demo.test', password: _longEnough, documentType: 'PASAPORTE', documentNumber: 'ab123456', phone: '+593 99 123 4567').normalized());
-      expect(body['telefono'], '+593991234567');
+      final body = await sent(NewPatientAccount(firstName: 'Ana', lastName: 'Pérez', email: 'ana@demo.test', password: _longEnough, documentType: 'PASAPORTE', documentNumber: 'ab123456', phone: '099 123 4567').normalized());
+      expect(body['telefono'], '0991234567');
       expect(body['numero_documento'], 'AB123456');
     });
   });

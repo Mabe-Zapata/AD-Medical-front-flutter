@@ -1,4 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:medicalbooking_portal/core/domain/input_rules.dart';
+import 'package:medicalbooking_portal/shared/presentation/atoms/rule_formatter.dart';
+
+/// The longest password the API accepts (`password` fields of its identity module).
+const _passwordMax = 256;
 
 /// Password input with a show/hide toggle.
 class PasswordField extends StatefulWidget {
@@ -11,6 +17,7 @@ class PasswordField extends StatefulWidget {
     this.prefixIcon,
     this.onChanged,
     this.onSubmitted,
+    this.inputFormatters,
   });
 
   final TextEditingController controller;
@@ -20,6 +27,7 @@ class PasswordField extends StatefulWidget {
   final IconData? prefixIcon;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   State<PasswordField> createState() => _PasswordFieldState();
@@ -32,6 +40,10 @@ class _PasswordFieldState extends State<PasswordField> {
   Widget build(BuildContext context) => TextField(
     controller: widget.controller,
     obscureText: _hidden,
+    // Every password of the portal: no emoji, at most the API's 256 characters.
+    inputFormatters: widget.inputFormatters ?? [RuleFormatter(stripEmoji)],
+    maxLength: _passwordMax,
+    buildCounter: hiddenCounter,
     onChanged: widget.onChanged,
     onSubmitted: widget.onSubmitted,
     decoration: InputDecoration(

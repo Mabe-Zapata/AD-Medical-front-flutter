@@ -30,6 +30,18 @@ class NewPatientAccount {
   final BiologicalSex? sex;
   final DateTime? birthDate;
 
+  NewPatientAccount copyWith({String? firstName, String? lastName, String? email}) => NewPatientAccount(
+    firstName: firstName ?? this.firstName,
+    lastName: lastName ?? this.lastName,
+    email: email ?? this.email,
+    password: password,
+    documentType: documentType,
+    documentNumber: documentNumber,
+    phone: phone,
+    sex: sex,
+    birthDate: birthDate,
+  );
+
   NewPatientAccount normalized() => NewPatientAccount(
     firstName: firstName.trim(),
     lastName: lastName.trim(),

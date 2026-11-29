@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:medicalbooking_portal/core/design/tokens.dart';
 import 'package:medicalbooking_portal/core/domain/app_error.dart';
+import 'package:medicalbooking_portal/core/domain/input_rules.dart';
 import 'package:medicalbooking_portal/features/clinical_history/domain/entities/patient_history.dart';
 import 'package:medicalbooking_portal/features/clinical_history/domain/policies/history_policy.dart';
 import 'package:medicalbooking_portal/features/clinical_history/presentation/labels.dart';
 import 'package:medicalbooking_portal/shared/presentation/atoms/gradient_button.dart';
+import 'package:medicalbooking_portal/shared/presentation/atoms/rule_formatter.dart';
 import 'package:medicalbooking_portal/shared/presentation/error_message.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/calendar_date_field.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/error_banner.dart';
@@ -322,19 +324,40 @@ class _DeclarationFormState extends State<DeclarationForm> {
     );
   }
 
+  /// The limit and the character rule of each free-text field: the same numbers the API enforces
+  /// (`history/domain/policies.py`). A field missing here is a bug, so the lookup fails loudly.
+  late final Map<TextEditingController, ({int maxLength, String Function(String) rule})> _fieldRules = {
+    _reaction: (maxLength: 300, rule: stripEmoji),
+    _description: (maxLength: 500, rule: stripEmoji),
+    _relative: (maxLength: 50, rule: stripEmoji),
+    _cie11: (maxLength: 20, rule: sanitizeCie11),
+    _name: (maxLength: 150, rule: stripEmoji),
+    _dose: (maxLength: 80, rule: stripEmoji),
+    _frequency: (maxLength: 80, rule: stripEmoji),
+    _doseNumber: (maxLength: 2, rule: sanitizeDigits),
+    _lot: (maxLength: 40, rule: stripEmoji),
+  };
+
   Widget _text(
     TextEditingController controller,
     String label, {
     String? error,
     int maxLines = 1,
     TextInputType? keyboardType,
-  }) => TextField(
-    controller: controller,
-    maxLines: maxLines,
-    keyboardType: keyboardType,
-    onChanged: (_) => setState(() {}),
-    decoration: InputDecoration(labelText: label, errorText: error),
-  );
+  }) {
+    final field = _fieldRules[controller]!;
+    return TextField(
+      controller: controller,
+      maxLines: maxLines,
+      keyboardType: keyboardType,
+      maxLength: field.maxLength,
+      // Short fields enforce their limit without a counter; a multi-line note keeps its counter.
+      buildCounter: maxLines > 1 ? null : hiddenCounter,
+      inputFormatters: [RuleFormatter(field.rule)],
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(labelText: label, errorText: error),
+    );
+  }
 
   Widget _dropdown<T>({
     required String label,

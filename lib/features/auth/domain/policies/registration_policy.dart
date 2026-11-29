@@ -1,3 +1,4 @@
+import 'package:medicalbooking_portal/core/domain/input_rules.dart';
 import 'package:medicalbooking_portal/core/domain/personal_data.dart';
 import 'package:medicalbooking_portal/features/auth/domain/entities/new_patient_account.dart';
 
@@ -6,17 +7,16 @@ const minPasswordLength = 12;
 
 enum RegistrationProblem { firstName, lastName, email, document, phone, sex, birthDate, passwordLength }
 
-final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
-final _cedula = RegExp(r'^\d{10}$');
-final _passport = RegExp(r'^[A-Z0-9]{6,20}$');
-final _phone = RegExp(r'^\+?\d{7,15}$');
+final _cedula = RegExp('^\\d{$cedulaLength}\$');
+final _passport = RegExp('^[A-Z0-9]{6,$passportMaxLength}\$');
+final _phone = RegExp('^\\d{7,$phoneMaxLength}\$');
 
 /// Everything wrong with [account], already normalized. Empty means it can be sent. [now] is today, so a test
 /// can fix it.
 List<RegistrationProblem> registrationProblems(NewPatientAccount account, {DateTime? now}) => [
-  if (account.firstName.isEmpty) RegistrationProblem.firstName,
-  if (account.lastName.isEmpty) RegistrationProblem.lastName,
-  if (!_email.hasMatch(account.email)) RegistrationProblem.email,
+  if (!isValidPersonName(account.firstName)) RegistrationProblem.firstName,
+  if (!isValidPersonName(account.lastName)) RegistrationProblem.lastName,
+  if (!isValidEmail(account.email)) RegistrationProblem.email,
   if (!_documentIsValid(account)) RegistrationProblem.document,
   if (account.phone != null && !_phoneIsValid(account.phone!)) RegistrationProblem.phone,
   if (account.sex == null) RegistrationProblem.sex,
@@ -31,7 +31,7 @@ bool _documentIsValid(NewPatientAccount account) => switch (account.documentType
   _ => false,
 };
 
-/// Spaces and dashes are allowed while typing; the API receives the digits.
+/// Spaces and dashes are allowed in the value; the API receives the digits, from 7 to [phoneMaxLength].
 bool _phoneIsValid(String raw) => _phone.hasMatch(raw.replaceAll(RegExp(r'[\s-]'), ''));
 
 /// 0 (empty) to 4 (strong). Advisory only: the one hard rule is [minPasswordLength].
