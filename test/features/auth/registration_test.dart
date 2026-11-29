@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:medicalbooking_portal/core/domain/app_error.dart';
+import 'package:medicalbooking_portal/core/domain/contact_rules.dart';
 import 'package:medicalbooking_portal/core/domain/personal_data.dart';
 import 'package:medicalbooking_portal/core/http/api_client.dart';
 import 'package:medicalbooking_portal/features/auth/data/repositories/http_auth_repository.dart';
@@ -18,7 +19,7 @@ const _longEnough = 'una-clave-larga-1';
 
 final _today = DateTime(2026, 11, 14);
 
-NewPatientAccount _with({String? documentType = 'CEDULA', String documentNumber = '1712345678', String? phone}) =>
+NewPatientAccount _with({String? documentType = 'CEDULA', String documentNumber = '1710034065', String? phone}) =>
     NewPatientAccount(
       firstName: 'Ana',
       lastName: 'Pérez',
@@ -42,7 +43,7 @@ NewPatientAccount _account({
   email: email,
   password: secret,
   documentType: 'CEDULA',
-  documentNumber: '1712345678',
+  documentNumber: '1710034065',
   sex: sex,
   birthDate: birthDate ?? DateTime(1992, 5, 14),
 );
@@ -57,7 +58,7 @@ void main() {
 
     test('asks for sex and birth date', () {
       expect(registrationProblems(_account(sex: null), now: _today), [RegistrationProblem.sex]);
-      const noDate = NewPatientAccount(firstName: 'Ana', lastName: 'Pérez', email: 'ana@demo.test', password: _longEnough, documentType: 'CEDULA', documentNumber: '1712345678', sex: BiologicalSex.female);
+      const noDate = NewPatientAccount(firstName: 'Ana', lastName: 'Pérez', email: 'ana@demo.test', password: _longEnough, documentType: 'CEDULA', documentNumber: '1710034065', sex: BiologicalSex.female);
       expect(registrationProblems(noDate, now: _today), [RegistrationProblem.birthDate]);
     });
 
@@ -86,14 +87,57 @@ void main() {
       expect(registrationProblems(_with(documentType: 'CEDULA', documentNumber: '171234567'), now: _today), [RegistrationProblem.document]);
       expect(registrationProblems(_with(documentType: 'CEDULA', documentNumber: '17123456AB'), now: _today), [RegistrationProblem.document]);
       expect(registrationProblems(_with(documentType: 'PASAPORTE', documentNumber: 'AB12'), now: _today), [RegistrationProblem.document]);
-      expect(registrationProblems(_with(documentType: null, documentNumber: '1712345678'), now: _today), [RegistrationProblem.document]);
+      expect(registrationProblems(_with(documentType: null, documentNumber: '1710034065'), now: _today), [RegistrationProblem.document]);
       expect(registrationProblems(_with(documentType: 'PASAPORTE', documentNumber: 'AB123456'), now: _today), isEmpty);
     });
 
-    test('the phone is optional, and when given it has 7 to 15 digits', () {
+    test('names are letters only, single spaces between words, at most 100 characters', () {
+      expect(isValidPersonName('María José'), isTrue);
+      expect(isValidPersonName('Ñandú'), isTrue);
+      expect(isValidPersonName('Ana1'), isFalse);
+      expect(isValidPersonName('Ana-María'), isFalse);
+      expect(isValidPersonName('Ana '), isFalse);
+      expect(isValidPersonName(' Ana'), isFalse);
+      expect(isValidPersonName('Ana  María'), isFalse);
+      expect(isValidPersonName('Ana \u{1F600}'), isFalse);
+      expect(isValidPersonName('a' * 100), isTrue);
+      expect(isValidPersonName('a' * 101), isFalse);
+    });
+
+    test('a cédula also passes the check digit, with a real province and third digit', () {
+      expect(isValidCedula('1710034065'), isTrue);
+      expect(isValidCedula('1712345678'), isFalse);
+      expect(isValidCedula('2510034065'), isFalse);
+      expect(isValidCedula('1760034065'), isFalse);
+    });
+
+    test('the password has no spaces at its start or end, and no emoji', () {
+      expect(registrationProblems(_account(secret: ' $_longEnough'), now: _today), [RegistrationProblem.passwordSpaces]);
+      expect(registrationProblems(_account(secret: '$_longEnough '), now: _today), [RegistrationProblem.passwordSpaces]);
+      expect(registrationProblems(_account(secret: '$_longEnough\u{1F600}'), now: _today), [RegistrationProblem.passwordEmoji]);
+      expect(registrationProblems(_account(secret: 'una clave larga 1'), now: _today), isEmpty);
+    });
+
+    test('the phone is optional, and when given it is 10 digits starting with 09', () {
       expect(registrationProblems(_with(phone: null), now: _today), isEmpty);
-      expect(registrationProblems(_with(phone: '+593 99-123 4567'), now: _today), isEmpty);
-      expect(registrationProblems(_with(phone: '12'), now: _today), [RegistrationProblem.phone]);
+      expect(registrationProblems(_with(phone: '0991234567'), now: _today), isEmpty);
+      expect(registrationProblems(_with(phone: '099123456'), now: _today), [RegistrationProblem.phone]);
+      expect(registrationProblems(_with(phone: '09912345678'), now: _today), [RegistrationProblem.phone]);
+      expect(registrationProblems(_with(phone: '+593991234567'), now: _today), [RegistrationProblem.phone]);
+      expect(registrationProblems(_with(phone: '0291234567'), now: _today), [RegistrationProblem.phone]);
+    });
+
+    test('an email is a normal address, at most 254 characters', () {
+      expect(isValidEmail('ana.perez+demo@dominio.com'), isTrue);
+      expect(isValidEmail('ana@demo.test'), isTrue);
+      expect(isValidEmail('ana@demo'), isFalse);
+      expect(isValidEmail('ana@demo.c'), isFalse);
+      expect(isValidEmail('ana perez@demo.com'), isFalse);
+      expect(isValidEmail('ana..perez@demo.com'), isFalse);
+      expect(isValidEmail('.ana@demo.com'), isFalse);
+      expect(isValidEmail('ana@@demo.com'), isFalse);
+      expect(isValidEmail('ana@demo.com\u{1F600}'), isFalse);
+      expect(isValidEmail('${'a' * 64}@${'b' * 186}.com'), isFalse);
     });
 
     test('the password minimum is the one the backend enforces', () {
@@ -135,7 +179,7 @@ void main() {
     });
 
     test('an account without phone or demographics sends the document and the name fields', () async {
-      const bare = NewPatientAccount(firstName: 'Ana', lastName: 'Pérez', email: 'ana@demo.test', password: _longEnough, documentType: 'CEDULA', documentNumber: '1712345678');
+      const bare = NewPatientAccount(firstName: 'Ana', lastName: 'Pérez', email: 'ana@demo.test', password: _longEnough, documentType: 'CEDULA', documentNumber: '1710034065');
       expect((await sent(bare)).keys.toSet(), {'email', 'password', 'first_name', 'last_name', 'tipo_documento', 'numero_documento'});
     });
 
@@ -155,7 +199,7 @@ void main() {
           email: ' ANA@Demo.test ',
           password: _longEnough,
           documentType: 'CEDULA',
-          documentNumber: ' 1712345678 ',
+          documentNumber: ' 1710034065 ',
           sex: BiologicalSex.male,
           birthDate: DateTime(1990, 1, 2),
         ),
