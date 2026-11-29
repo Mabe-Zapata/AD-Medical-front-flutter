@@ -10,14 +10,27 @@ const _tileUrl = String.fromEnvironment('MAP_TILE_URL', defaultValue: 'https://t
 
 const _quito = LatLng(-0.2100, -78.4950);
 
-/// Presentational map of the branches that have coordinates. The container decides the nearest branch
-/// and the controller moves the camera to it.
+/// Presentational map of the branches that have coordinates. Each marker carries the branch name, and the
+/// distance too once the device position is known. The container decides the nearest branch and moves the camera.
 class BranchesMap extends StatelessWidget {
-  const BranchesMap({super.key, required this.branches, required this.controller, this.nearest});
+  const BranchesMap({
+    super.key,
+    required this.branches,
+    required this.controller,
+    this.nearest,
+    this.distancesKm = const {},
+    this.distanceLabel,
+  });
 
   final List<Branch> branches;
   final MapController controller;
   final Branch? nearest;
+
+  /// Distance in kilometres from the device, keyed by branch id. Empty until the device is located.
+  final Map<String, double> distancesKm;
+
+  /// Formats a distance for the marker label; the container owns the wording.
+  final String Function(double km)? distanceLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -36,14 +49,16 @@ class BranchesMap extends StatelessWidget {
                 for (final branch in placed)
                   Marker(
                     point: LatLng(branch.latitude!, branch.longitude!),
-                    width: 44,
-                    height: 44,
+                    width: 170,
+                    height: 76,
+                    alignment: Alignment.bottomCenter,
                     child: Semantics(
                       label: 'Sucursal ${branch.name}',
-                      child: Icon(
-                        Icons.location_on,
-                        size: 40,
-                        color: identical(branch, nearest) ? Tokens.blueDeep : Tokens.orange,
+                      child: _BranchMarker(
+                        name: branch.name,
+                        distance: distancesKm[branch.id],
+                        formatDistance: distanceLabel,
+                        isNearest: identical(branch, nearest),
                       ),
                     ),
                   ),
@@ -53,6 +68,54 @@ class BranchesMap extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _BranchMarker extends StatelessWidget {
+  const _BranchMarker({required this.name, required this.isNearest, this.distance, this.formatDistance});
+
+  final String name;
+  final bool isNearest;
+  final double? distance;
+  final String Function(double km)? formatDistance;
+
+  @override
+  Widget build(BuildContext context) {
+    final km = distance;
+    final formatted = km == null || formatDistance == null ? null : formatDistance!(km);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Container(
+          constraints: const BoxConstraints(maxWidth: 170),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: isNearest ? Tokens.blueDeep : Tokens.slate200),
+            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 6, offset: Offset(0, 2))],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Tokens.slate900),
+              ),
+              if (formatted != null)
+                Text(
+                  formatted,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isNearest ? Tokens.blueDeep : Tokens.blueText),
+                ),
+            ],
+          ),
+        ),
+        Icon(Icons.location_on, size: 36, color: isNearest ? Tokens.blueDeep : Tokens.orange),
+      ],
     );
   }
 }

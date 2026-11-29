@@ -6,8 +6,10 @@ import 'package:medicalbooking_portal/features/auth/domain/policies/password_cha
 import 'package:medicalbooking_portal/features/auth/domain/policies/registration_policy.dart';
 import 'package:medicalbooking_portal/shared/presentation/atoms/gradient_button.dart';
 import 'package:medicalbooking_portal/shared/presentation/atoms/section_label.dart';
+import 'package:medicalbooking_portal/shared/presentation/atoms/strength_bar.dart';
 import 'package:medicalbooking_portal/shared/presentation/error_message.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/error_banner.dart';
+import 'package:medicalbooking_portal/shared/presentation/molecules/password_field.dart';
 import 'package:medicalbooking_portal/shared/presentation/organisms/two_panel_modal.dart';
 
 /// Container: the signed-in patient replaces their password. The current one is proved first; a wrong one
@@ -110,41 +112,34 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
         style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Tokens.slate900),
       ),
       const SizedBox(height: 20),
-      TextField(
+      PasswordField(
         controller: _current,
-        obscureText: true,
+        label: 'Contraseña actual',
+        prefixIcon: Icons.lock_outline,
         onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(
-          labelText: 'Contraseña actual',
-          prefixIcon: const Icon(Icons.lock_outline, size: 20),
-          errorText: _fieldError({PasswordChangeProblem.currentMissing: 'Escribe tu contraseña actual.'}),
-        ),
+        errorText: _fieldError({PasswordChangeProblem.currentMissing: 'Escribe tu contraseña actual.'}),
       ),
       const SizedBox(height: 16),
-      TextField(
+      PasswordField(
         controller: _next,
-        obscureText: true,
+        label: 'Nueva contraseña',
+        prefixIcon: Icons.lock_reset,
+        helperText: 'Mínimo $minPasswordLength caracteres.',
         onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(
-          labelText: 'Nueva contraseña',
-          prefixIcon: const Icon(Icons.lock_reset, size: 20),
-          helperText: 'Mínimo $minPasswordLength caracteres.',
-          errorText: _fieldError({
-            PasswordChangeProblem.newTooShort: 'Usa al menos $minPasswordLength caracteres.',
-            PasswordChangeProblem.newSameAsCurrent: 'Debe ser distinta de la actual.',
-          }),
-        ),
+        errorText: _fieldError({
+          PasswordChangeProblem.newTooShort: 'Usa al menos $minPasswordLength caracteres.',
+          PasswordChangeProblem.newSameAsCurrent: 'Debe ser distinta de la actual.',
+        }),
       ),
+      const SizedBox(height: 10),
+      StrengthBar(level: passwordStrength(_next.text)),
       const SizedBox(height: 16),
-      TextField(
+      PasswordField(
         controller: _confirm,
-        obscureText: true,
+        label: 'Repite la nueva contraseña',
+        prefixIcon: Icons.check,
         onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(
-          labelText: 'Repite la nueva contraseña',
-          prefixIcon: const Icon(Icons.check, size: 20),
-          errorText: _fieldError({PasswordChangeProblem.confirmationMismatch: 'Las contraseñas no coinciden.'}),
-        ),
+        errorText: _fieldError({PasswordChangeProblem.confirmationMismatch: 'Las contraseñas no coinciden.'}),
       ),
       if (_error != null) ...[const SizedBox(height: 16), ErrorBanner(error: _error!)],
       const SizedBox(height: 24),
