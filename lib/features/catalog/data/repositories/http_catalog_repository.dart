@@ -36,7 +36,9 @@ class HttpCatalogRepository implements CatalogRepository {
         for (final item in json['items'] as List)
           _branch(item as Map<String, dynamic>),
       ];
-      return branches.isEmpty ? fallback.branches : branches;
+      // The map places only sedes with a position: without one, the marketing branches keep it visible.
+      final placed = branches.any((branch) => branch.hasCoordinates);
+      return placed ? branches : fallback.branches;
     } on Exception {
       // The landing must still load when the sedes endpoint is missing or down.
       return fallback.branches;
