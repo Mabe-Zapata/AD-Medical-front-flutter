@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:medicalbooking_portal/core/design/tokens.dart';
+import 'package:medicalbooking_portal/core/domain/contact_rules.dart';
+import 'package:medicalbooking_portal/shared/presentation/atoms/text_formatters.dart';
 import 'package:medicalbooking_portal/shared/presentation/error_message.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/error_banner.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/info_banner.dart';
@@ -59,6 +61,8 @@ class LoginForm extends StatelessWidget {
       TextField(
         controller: email,
         keyboardType: TextInputType.emailAddress,
+        maxLength: maxEmailLength,
+        inputFormatters: emailFormatters,
         onChanged: (_) => onEdited(),
         decoration: InputDecoration(
           labelText: 'Correo electrónico',

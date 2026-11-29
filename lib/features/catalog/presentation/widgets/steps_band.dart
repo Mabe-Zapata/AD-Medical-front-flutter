@@ -23,7 +23,7 @@ class StepsBand extends StatelessWidget {
     (
       icon: Icons.verified_outlined,
       title: 'Resultados',
-      text: 'Cuando el laboratorio los valida, los consultas en línea. Solo tú ves los tuyos.',
+      text: 'Si tu médico ordenó el examen, cuando el laboratorio lo valida lo consultas en línea. Solo tú ves los tuyos.',
     ),
   ];
 

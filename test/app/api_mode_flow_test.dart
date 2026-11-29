@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:medicalbooking_portal/features/catalog/data/repositories/demo_device_location.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -77,9 +78,24 @@ void main() {
               'permissions': ['citas.reservar'],
             }, 200);
           case '/api/v1/specialties':
-            return _json({'items': [{'id': 1, 'nombre': 'Medicina general', 'descripcion': null}]}, 200);
+            return _json({
+              'items': [
+                {'id': 1, 'nombre': 'Medicina general', 'descripcion': null},
+              ],
+            }, 200);
           case '/api/v1/doctors':
-            return _json({'items': [{'id': 'doc-1', 'nombre': 'Dr. Andrés Mora', 'especialidades': [{'id': 1, 'nombre': 'Medicina general'}], 'duracion_cita_min': 30}]}, 200);
+            return _json({
+              'items': [
+                {
+                  'id': 'doc-1',
+                  'nombre': 'Dr. Andrés Mora',
+                  'especialidades': [
+                    {'id': 1, 'nombre': 'Medicina general'},
+                  ],
+                  'duracion_cita_min': 30,
+                },
+              ],
+            }, 200);
           case '/api/v1/availability':
             if (tokenRejected) {
               return _json({'detail': 'Authentication required'}, 401);
@@ -121,7 +137,7 @@ void main() {
 
       await tester.pumpWidget(
         MedicalBookingApp(
-          dependencies: AppDependencies.api(
+          dependencies: AppDependencies.api(deviceLocation: const DemoDeviceLocation(), 
             apiBaseUrl: 'http://api.test/api/v1',
             client: backend,
             store: MemorySessionStore(),
@@ -161,7 +177,12 @@ void main() {
 
       // Pick another day: the next availability call is rejected as expired.
       tokenRejected = true;
-      final otherDay = find.descendant(of: find.byType(SlotPicker), matching: find.byType(ChoiceChip)).at(2);
+      final otherDay = find
+          .descendant(
+            of: find.byType(SlotPicker),
+            matching: find.byType(ChoiceChip),
+          )
+          .at(2);
       await tester.ensureVisible(otherDay);
       await tester.pumpAndSettle();
       await tester.tap(otherDay);
@@ -192,7 +213,9 @@ void main() {
 
       final bodies = <Map<String, dynamic>>[];
       final backend = MockClient((request) async {
-        if (request.url.path == '/api/v1/public/services') return _json({'items': []}, 200);
+        if (request.url.path == '/api/v1/public/services') {
+          return _json({'items': []}, 200);
+        }
         if (request.url.path == '/api/v1/auth/register') {
           bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
           return _json({
@@ -203,7 +226,7 @@ void main() {
       });
       await tester.pumpWidget(
         MedicalBookingApp(
-          dependencies: AppDependencies.api(
+          dependencies: AppDependencies.api(deviceLocation: const DemoDeviceLocation(), 
             apiBaseUrl: 'http://api.test/api/v1',
             client: backend,
             store: MemorySessionStore(),
@@ -226,19 +249,33 @@ void main() {
           entry.value,
         );
       }
+      await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButtonFormField<String>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cédula').last);
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'Número de documento'), '1712345678');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Número de documento'),
+        '1710034065',
+      );
       await tester.ensureVisible(find.text('Femenino'));
       await tester.tap(find.text('Femenino'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const ValueKey('birth-date')));
-      await tester.tap(find.byKey(const ValueKey('birth-date')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byWidgetPredicate((w) => w is Text && w.data?.toLowerCase() == 'aceptar'));
-      await tester.pumpAndSettle();
+      for (final (list, text) in [
+        (2, '${DateTime.now().year - 30}'),
+        (1, 'Enero'),
+        (0, '1'),
+      ]) {
+        final field = find.descendant(of: find.byKey(const ValueKey('birth-date')), matching: find.byType(TextField)).at(list);
+        await tester.ensureVisible(field);
+        await tester.tap(field);
+        await tester.pumpAndSettle();
+        await tester.enterText(field, text);
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(MenuItemButton, text).first);
+        await tester.pumpAndSettle();
+      }
       for (final index in [0, 1]) {
         await tester.ensureVisible(find.byType(CheckboxListTile).at(index));
         await tester.tap(find.byType(CheckboxListTile).at(index));
@@ -259,7 +296,7 @@ void main() {
         'first_name': 'Ana',
         'last_name': 'Pérez',
         'tipo_documento': 'CEDULA',
-        'numero_documento': '1712345678',
+        'numero_documento': '1710034065',
         'sexo': 'F',
         'fecha_nacimiento': isoDate(DateTime(DateTime.now().year - 30, 1, 1)),
       });
@@ -279,8 +316,11 @@ void main() {
       final calls = <Uri>[];
       var accepted = true;
       final backend = MockClient((request) async {
-        // The public catalog is not part of the verification: it is not recorded as a call.
-        if (request.url.path == '/api/v1/public/services') return _json({'items': []}, 200);
+        // The public catalog (services and sedes) is not part of the verification: not recorded.
+        if (request.url.path == '/api/v1/public/services' ||
+            request.url.path == '/api/v1/public/sedes') {
+          return _json({'items': []}, 200);
+        }
         calls.add(request.url);
         return accepted
             ? _json({'verified': true}, 200)
@@ -291,7 +331,7 @@ void main() {
       });
       await tester.pumpWidget(
         MedicalBookingApp(
-          dependencies: AppDependencies.api(
+          dependencies: AppDependencies.api(deviceLocation: const DemoDeviceLocation(), 
             apiBaseUrl: 'http://api.test/api/v1',
             client: backend,
             store: MemorySessionStore(),
@@ -312,7 +352,7 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(
         MedicalBookingApp(
-          dependencies: AppDependencies.api(
+          dependencies: AppDependencies.api(deviceLocation: const DemoDeviceLocation(), 
             apiBaseUrl: 'http://api.test/api/v1',
             client: backend,
             store: MemorySessionStore(),

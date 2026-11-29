@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:medicalbooking_portal/core/design/tokens.dart';
 import 'package:medicalbooking_portal/core/domain/personal_data.dart';
+import 'package:medicalbooking_portal/shared/presentation/molecules/date_lists_field.dart';
 
 /// Presentational: sex registered at birth, as two chips. Reports the choice; the parent owns it.
 class SexChoice extends StatelessWidget {
@@ -43,8 +44,8 @@ class SexChoice extends StatelessWidget {
   );
 }
 
-/// Presentational: a birth date picked from the calendar (no typing, so no wrong format). The platform picker is
-/// already in Spanish because the app sets the locale.
+/// Presentational: a birth date chosen from day, month and year lists. Going back 30 years is one filtered tap on the
+/// year, not thirty months of arrows. The parent receives a date only once all three are chosen.
 class BirthDateField extends StatelessWidget {
   const BirthDateField({super.key, required this.value, required this.onChanged, this.errorText, this.today});
 
@@ -55,35 +56,18 @@ class BirthDateField extends StatelessWidget {
   /// Today; a test can fix it.
   final DateTime? today;
 
-  Future<void> _pick(BuildContext context) async {
+  @override
+  Widget build(BuildContext context) {
     final now = today ?? DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: value ?? DateTime(now.year - 30, 1, 1),
+    return DateListsField(
+      fieldKey: const ValueKey('birth-date'),
+      value: value,
       firstDate: DateTime(now.year - maxAgeYears, now.month, now.day),
       lastDate: DateTime(now.year, now.month, now.day),
-      helpText: 'Fecha de nacimiento',
-      initialEntryMode: DatePickerEntryMode.calendarOnly,
+      errorText: errorText,
+      onChanged: (date) {
+        if (date != null) onChanged(date);
+      },
     );
-    if (picked != null) onChanged(picked);
   }
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-    key: const ValueKey('birth-date'),
-    borderRadius: BorderRadius.circular(Tokens.radiusSm),
-    onTap: () => _pick(context),
-    child: InputDecorator(
-      decoration: InputDecoration(
-        labelText: 'Fecha de nacimiento',
-        prefixIcon: const Icon(Icons.cake_outlined, size: 20),
-        suffixIcon: const Icon(Icons.calendar_month_outlined, size: 20),
-        errorText: errorText,
-      ),
-      child: Text(
-        value == null ? 'Elígela en el calendario' : birthDateLabel(value!),
-        style: TextStyle(color: value == null ? Tokens.muted : Tokens.slate900),
-      ),
-    ),
-  );
 }

@@ -1,3 +1,5 @@
+import 'package:medicalbooking_portal/features/booking/domain/entities/place.dart';
+
 /// horarios_disponibles.estado
 enum SlotStatus { available, reserved, blocked }
 
@@ -9,6 +11,7 @@ class TimeSlot {
     required this.endUtc,
     required this.status,
     this.doctorId,
+    this.place,
   });
 
   final String id;
@@ -18,6 +21,9 @@ class TimeSlot {
 
   /// Only known when the slot comes from the real API.
   final String? doctorId;
+
+  /// Consultorio and sede of the slot; null when the API does not name them.
+  final Place? place;
 
   bool get isAvailable => status == SlotStatus.available;
 }

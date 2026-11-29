@@ -78,6 +78,7 @@ class AppointmentCard extends StatelessWidget {
       '${timeLabel(start)} · ${a.service.durationMin} min',
       ?price,
       ?doctorLine,
+      if (a.place case final place?) '${place.sedeName}, ${place.consultorioName}',
       if (a.status == AppointmentStatus.confirmed) 'Pagada',
       if (a.reason != null) a.reason!,
       'Ref: ${appointmentRef(a.id)}',

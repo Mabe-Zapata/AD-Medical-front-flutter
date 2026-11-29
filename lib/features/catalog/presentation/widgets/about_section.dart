@@ -5,6 +5,9 @@ import 'package:medicalbooking_portal/features/catalog/presentation/widgets/step
 import 'package:medicalbooking_portal/shared/presentation/atoms/section_label.dart';
 import 'package:medicalbooking_portal/shared/presentation/layout/responsive.dart';
 
+/// How many sede cards "Nosotros" shows. The full list lives in the map section.
+const _sedesShown = 3;
+
 /// "Nosotros" has no band of its own: it sits on the page background, so it flows out of the hero and steps.
 class AboutSection extends StatelessWidget {
   const AboutSection({super.key, required this.branches});
@@ -25,7 +28,7 @@ class AboutSection extends StatelessWidget {
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: Tokens.blueDeep, height: 1.4),
           ),
         ),
-        for (final branch in branches) ...[
+        for (final branch in branches.take(_sedesShown)) ...[
           const SizedBox(height: 16),
           _InfoCard(
             icon: Icons.location_on_outlined,

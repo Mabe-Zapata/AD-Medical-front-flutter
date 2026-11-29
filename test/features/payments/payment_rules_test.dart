@@ -39,6 +39,31 @@ void main() {
     });
   });
 
+  group('paymentFailureMessage for a 409 at checkout', () {
+    AppError conflict(String message) => AppError(ErrorKind.conflict, message, status: 409);
+
+    test('says the payment window ended when the backend refuses a late session', () {
+      expect(
+        paymentFailureMessage(conflict('The payment window for this appointment has ended')),
+        contains('plazo para pagar'),
+      );
+    });
+
+    test('says the visit already started when the slot is in the past', () {
+      expect(
+        paymentFailureMessage(conflict('The appointment has already started')),
+        contains('ya comenzó'),
+      );
+    });
+
+    test('keeps the general message for any other conflict', () {
+      expect(
+        paymentFailureMessage(conflict('The appointment is no longer pending payment')),
+        contains('ya no está disponible para pagar'),
+      );
+    });
+  });
+
   group('paymentFailureIsTheCard', () {
     test('offers another card for declines, 3D Secure and a missing card, not for the rest', () {
       expect(paymentFailureIsTheCard(_bad('Payment declined: Your card was declined.')), isTrue);

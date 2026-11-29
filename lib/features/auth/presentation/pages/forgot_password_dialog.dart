@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:medicalbooking_portal/app/app_scope.dart';
 import 'package:medicalbooking_portal/app/routes.dart';
 import 'package:medicalbooking_portal/core/design/tokens.dart';
+import 'package:medicalbooking_portal/core/domain/contact_rules.dart';
 import 'package:medicalbooking_portal/shared/presentation/atoms/gradient_button.dart';
 import 'package:medicalbooking_portal/shared/presentation/atoms/section_label.dart';
+import 'package:medicalbooking_portal/shared/presentation/atoms/text_formatters.dart';
 import 'package:medicalbooking_portal/shared/presentation/error_message.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/error_banner.dart';
 import 'package:medicalbooking_portal/shared/presentation/organisms/two_panel_modal.dart';
@@ -32,6 +34,10 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
   Future<void> _send() async {
     if (_email.text.trim().isEmpty) {
       setState(() => _error = const ErrorView('Escribe el correo de tu cuenta.'));
+      return;
+    }
+    if (!isValidEmail(_email.text.trim())) {
+      setState(() => _error = const ErrorView('Escribe un correo válido, como nombre@dominio.com.'));
       return;
     }
     final deps = AppScope.of(context);
@@ -76,6 +82,8 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
       TextField(
         controller: _email,
         keyboardType: TextInputType.emailAddress,
+        maxLength: maxEmailLength,
+        inputFormatters: emailFormatters,
         onSubmitted: (_) => _send(),
         decoration: const InputDecoration(
           labelText: 'Correo electrónico',

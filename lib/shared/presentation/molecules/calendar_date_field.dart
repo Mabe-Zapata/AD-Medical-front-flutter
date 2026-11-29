@@ -75,7 +75,7 @@ class CalendarDateField extends StatelessWidget {
               : const Icon(Icons.calendar_month_outlined, size: 20),
         ),
         child: Text(
-          current == null ? 'Elígela en el calendario' : birthDateLabel(current),
+          current == null ? 'Elige una fecha' : birthDateLabel(current),
           style: TextStyle(color: current == null ? Tokens.muted : Tokens.slate900),
         ),
       ),

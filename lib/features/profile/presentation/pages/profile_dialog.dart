@@ -8,6 +8,7 @@ import 'package:medicalbooking_portal/features/profile/domain/entities/clinical_
 import 'package:medicalbooking_portal/features/profile/domain/policies/clinical_profile_policy.dart';
 import 'package:medicalbooking_portal/shared/presentation/atoms/gradient_button.dart';
 import 'package:medicalbooking_portal/shared/presentation/atoms/section_label.dart';
+import 'package:medicalbooking_portal/shared/presentation/atoms/text_formatters.dart';
 import 'package:medicalbooking_portal/shared/presentation/error_message.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/error_banner.dart';
 import 'package:medicalbooking_portal/shared/presentation/organisms/two_panel_modal.dart';
@@ -178,7 +179,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
         TextField(
           controller: _cigarettes,
           keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(3)],
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly, const MaxIntegerFormatter(maxCigarettesPerDay)],
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
             labelText: 'Cigarrillos por día',
