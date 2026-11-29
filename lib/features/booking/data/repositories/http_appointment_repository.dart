@@ -6,6 +6,7 @@ import 'package:medicalbooking_portal/core/time/branch_time.dart';
 import 'package:medicalbooking_portal/features/booking/domain/entities/appointment.dart';
 import 'package:medicalbooking_portal/features/booking/domain/entities/appointment_doctor.dart';
 import 'package:medicalbooking_portal/features/booking/domain/entities/doctor.dart';
+import 'package:medicalbooking_portal/features/booking/domain/entities/place.dart';
 import 'package:medicalbooking_portal/features/booking/domain/entities/reservation_result.dart';
 import 'package:medicalbooking_portal/features/booking/domain/entities/time_slot.dart';
 import 'package:medicalbooking_portal/features/booking/domain/repositories/appointment_repository.dart';
@@ -145,6 +146,20 @@ class HttpAppointmentRepository implements AppointmentRepository {
       refundState: refundState,
       refundEligible: json['reembolso_elegible'] as bool?,
       refundBlockReason: json['reembolso_motivo'] as String?,
+      place: _place(json['consultorio']),
+    );
+  }
+
+  /// `consultorio` of a slot or an appointment: the consultorio and its sede, absent when the API omits it.
+  Place? _place(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final sede = json['sede'];
+    if (sede is! Map<String, dynamic>) return null;
+    return Place(
+      consultorioId: json['id'] as String,
+      consultorioName: json['nombre'] as String,
+      sedeId: sede['id'] as String,
+      sedeName: sede['nombre'] as String,
     );
   }
 
@@ -190,6 +205,7 @@ class HttpAppointmentRepository implements AppointmentRepository {
     // The API only lists free slots.
     status: SlotStatus.available,
     doctorId: json['medico_id'] as String,
+    place: _place(json['consultorio']),
   );
 
   Appointment _appointment(
