@@ -24,4 +24,27 @@ void main() {
   test('returns nothing when the picked sede is the only one placed', () {
     expect(nearestBranchesTo([_centro], _centro), isEmpty);
   });
+
+  test('ranks the sedes from a position and keeps only the closest ones, nearest first', () {
+    // From a point near Centro: Centro, Norte and Sur are the three closest; Valle is the farthest.
+    final closest = closestBranches(
+      [_valle, _sur, _norte, _centro],
+      latitude: -0.2150,
+      longitude: -78.5050,
+      count: 3,
+    );
+
+    expect(closest.map((b) => b.id), ['centro', 'norte', 'sur']);
+  });
+
+  test('a position ranks sedes without coordinates out of the result', () {
+    final closest = closestBranches(
+      [_sinUbicacion, _centro],
+      latitude: -0.2150,
+      longitude: -78.5050,
+      count: 5,
+    );
+
+    expect(closest.map((b) => b.id), ['centro']);
+  });
 }

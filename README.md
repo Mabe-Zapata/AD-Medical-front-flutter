@@ -92,6 +92,7 @@ The portal degrades gracefully instead of inventing data:
 | `/me` returns only id, roles, permissions | The patient is shown by email. |
 | Order response lacks dates, doctor and test names | Optional fields; tests are labeled "Prueba N". |
 | No resend of the activation email, no phone at sign-up | The link expires after 24 h and cannot be requested again; the phone is not asked. |
+| `GET /public/sedes` returns every active sede sorted by name, with no creation date and no distance filter | The map asks for the device position on load and shows only the 5 closest sedes (list and markers). Without position it shows a "Buscar las sedes más cercanas" button and the first 5 sedes by name. Pending backend contract: a `limit` (5) and, with `lat`/`lon`, distance ordering; or a `creado_en` field so "recently created" can be shown. |
 
 ## Quality bar
 

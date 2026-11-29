@@ -65,7 +65,8 @@ class BranchesMap extends StatelessWidget {
                   Marker(
                     point: LatLng(branch.latitude!, branch.longitude!),
                     width: 170,
-                    height: 76,
+                    // Tall enough for the name, the distance and the pin together, so none of them overflows.
+                    height: 90,
                     alignment: Alignment.bottomCenter,
                     child: Semantics(
                       button: onBranchTap != null,
