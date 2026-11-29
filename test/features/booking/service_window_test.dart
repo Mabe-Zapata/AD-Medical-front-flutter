@@ -4,7 +4,7 @@ import 'package:medicalbooking_portal/features/booking/data/repositories/demo_ap
 import 'package:medicalbooking_portal/infrastructure/demo/demo_database.dart';
 
 void main() {
-  // The demo offers its slots from 08:00 branch time, every 30 minutes.
+  // Samples every 15 minutes in the morning; consultations every 30 minutes in the afternoon.
   final day = DateTime(2026, 12, 7);
 
   Future<List<int>> branchHours(String serviceId) async {
@@ -13,11 +13,22 @@ void main() {
     return [for (final slot in slots) branchTime(slot.startUtc).hour];
   }
 
-  test('sample collection is offered only in the morning window, until 10:00', () async {
-    final hours = await branchHours('svc-blood');
+  test('sample collection is offered every 15 minutes from 08:00 until noon', () async {
+    final repository = DemoAppointmentRepository(DemoDatabase(latency: Duration.zero));
 
-    expect(hours, isNotEmpty);
-    expect(hours.every((hour) => hour >= 8 && hour < 10), isTrue);
+    final slots = await repository.slotsForDay(day, serviceId: 'svc-blood');
+
+    expect(slots.length, 16);
+    expect(branchTime(slots.first.startUtc).hour, 8);
+    expect(branchTime(slots.last.startUtc).hour, 11);
+    expect(branchTime(slots.last.startUtc).minute, 45);
+    expect(slots.every((slot) => slot.endUtc.difference(slot.startUtc).inMinutes == 15), isTrue);
+  });
+
+  test('no samples are collected on Sunday', () async {
+    final repository = DemoAppointmentRepository(DemoDatabase(latency: Duration.zero));
+
+    expect(await repository.slotsForDay(DateTime(2026, 12, 6), serviceId: 'svc-blood'), isEmpty);
   });
 
   test('a consultation is offered only in the afternoon window, from 12:00', () async {
