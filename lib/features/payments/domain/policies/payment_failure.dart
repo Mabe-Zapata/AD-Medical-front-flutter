@@ -14,10 +14,22 @@ String paymentFailureMessage(AppError error) {
     case 403:
       return 'No tienes permiso para realizar este pago.';
     case 409:
-      return 'No se pudo completar el pago: la cita ya no está disponible para pagar.';
+      return _conflict(error.message);
     default:
       return 'No pudimos procesar el pago por un problema del servidor. Inténtalo más tarde.';
   }
+}
+
+/// A 409 at checkout: the appointment can no longer be paid. The backend says which rule applies.
+String _conflict(String message) {
+  final text = message.toLowerCase();
+  if (text.contains('payment window')) {
+    return 'El plazo para pagar esta cita ya venció. Agenda una nueva cita.';
+  }
+  if (text.contains('already started')) {
+    return 'Esta cita ya comenzó, así que ya no se puede pagar.';
+  }
+  return 'No se pudo completar el pago: la cita ya no está disponible para pagar.';
 }
 
 /// True when the problem is the card, so "Usar otra tarjeta" helps: a decline, 3D Secure, or no saved card.
