@@ -3,6 +3,7 @@ import 'package:medicalbooking_portal/core/time/branch_time.dart';
 import 'package:medicalbooking_portal/features/booking/domain/entities/appointment.dart';
 import 'package:medicalbooking_portal/features/booking/domain/entities/appointment_doctor.dart';
 import 'package:medicalbooking_portal/features/booking/domain/entities/doctor.dart';
+import 'package:medicalbooking_portal/features/booking/domain/entities/place.dart';
 import 'package:medicalbooking_portal/features/booking/domain/entities/reservation_result.dart';
 import 'package:medicalbooking_portal/features/booking/domain/entities/time_slot.dart';
 import 'package:medicalbooking_portal/features/booking/domain/repositories/appointment_repository.dart';
@@ -19,26 +20,76 @@ class DemoAppointmentRepository implements AppointmentRepository {
   static const _hematologia = Specialty(id: 2, name: 'Hematología');
   static const _specialties = [_medicinaGeneral, _hematologia];
   static const _doctors = [
-    Doctor(id: 'demo-doctor-1', name: 'Dr. Andrés Mora', specialties: [_medicinaGeneral], durationMin: 30),
-    Doctor(id: 'demo-doctor-2', name: 'Dra. Lucía Vera', specialties: [_hematologia], durationMin: 30),
+    Doctor(
+      id: 'demo-doctor-1',
+      name: 'Dr. Andrés Mora',
+      specialties: [_medicinaGeneral],
+      durationMin: 30,
+    ),
+    Doctor(
+      id: 'demo-doctor-2',
+      name: 'Dra. Lucía Vera',
+      specialties: [_hematologia],
+      durationMin: 30,
+    ),
   ];
 
   static AppointmentDoctor? _contactOf(String? doctorId) {
-    final doctor = _doctors.where((doctor) => doctor.id == doctorId).firstOrNull;
-    return doctor == null ? null : AppointmentDoctor(id: doctor.id, name: doctor.name);
+    final doctor = _doctors
+        .where((doctor) => doctor.id == doctorId)
+        .firstOrNull;
+    return doctor == null
+        ? null
+        : AppointmentDoctor(id: doctor.id, name: doctor.name);
   }
 
   @override
-  Future<List<TimeSlot>> slotsForDay(DateTime day, {String? doctorId, String? serviceId}) async {
+  Future<List<TimeSlot>> slotsForDay(
+    DateTime day, {
+    String? doctorId,
+    String? serviceId,
+  }) async {
     await _db.simulateLatency();
     final doctor = doctorId ?? _doctors.first.id;
     final window = _windowOf(serviceId);
-    if (window == 'MANANA') return _sampleSlots(day, doctor);
-    return [
+    if (window == 'MANANA') return _placed(_sampleSlots(day, doctor));
+    return _placed([
       for (var i = 0; i < DemoDatabase.slotsPerDay; i++)
         if (window == null || _inAfternoon(8 + i ~/ 2))
-          _db.slotForDoctor(day, 8 + i ~/ 2, i.isEven ? 0 : 30, doctorId: doctor),
-    ];
+          _db.slotForDoctor(
+            day,
+            8 + i ~/ 2,
+            i.isEven ? 0 : 30,
+            doctorId: doctor,
+          ),
+    ]);
+  }
+
+  /// The demo stands in for the sede the API names on every slot: mornings at the central branch, afternoons at
+  /// the north one.
+  List<TimeSlot> _placed(List<TimeSlot> slots) => [
+    for (final slot in slots)
+      TimeSlot(
+        id: slot.id,
+        startUtc: slot.startUtc,
+        endUtc: slot.endUtc,
+        status: slot.status,
+        doctorId: slot.doctorId,
+        place: _placeOf(slot),
+      ),
+  ];
+
+  Place _placeOf(TimeSlot slot) {
+    final morning = branchTime(slot.startUtc).hour < 12;
+    final sede = _db.branches.firstWhere(
+      (b) => b.id == (morning ? 'branch-central' : 'branch-north'),
+    );
+    return Place(
+      consultorioId: 'demo-consultorio-${sede.id}',
+      consultorioName: 'Consultorio 1',
+      sedeId: sede.id,
+      sedeName: sede.name,
+    );
   }
 
   /// Sample collection as the backend offers it: 15-minute steps, 08:00 to 12:00, Monday to Saturday.
@@ -46,7 +97,9 @@ class DemoAppointmentRepository implements AppointmentRepository {
     if (day.weekday == DateTime.sunday) return const [];
     return [
       for (var minutes = 8 * 60; minutes < 12 * 60; minutes += 15)
-        _shortened(_db.slotForDoctor(day, minutes ~/ 60, minutes % 60, doctorId: doctor)),
+        _shortened(
+          _db.slotForDoctor(day, minutes ~/ 60, minutes % 60, doctorId: doctor),
+        ),
     ];
   }
 
@@ -61,7 +114,9 @@ class DemoAppointmentRepository implements AppointmentRepository {
   /// Same windows as the backend: sample collection until 12:00, consultations from 12:00.
   String? _windowOf(String? serviceId) {
     if (serviceId == null) return null;
-    final service = _db.services.where((item) => item.id == serviceId).firstOrNull;
+    final service = _db.services
+        .where((item) => item.id == serviceId)
+        .firstOrNull;
     if (service == null) return null;
     return service.name.startsWith('Toma de muestra') ? 'MANANA' : 'TARDE';
   }
@@ -79,7 +134,9 @@ class DemoAppointmentRepository implements AppointmentRepository {
     await _db.simulateLatency();
     return [
       for (final doctor in _doctors)
-        if (specialtyId == null || doctor.specialties.any((s) => s.id == specialtyId)) doctor,
+        if (specialtyId == null ||
+            doctor.specialties.any((s) => s.id == specialtyId))
+          doctor,
     ];
   }
 
@@ -92,9 +149,14 @@ class DemoAppointmentRepository implements AppointmentRepository {
   }) async {
     await _db.simulateLatency();
     final local = branchTime(slot.startUtc);
-    final fresh = _db.slotAt(DateTime(local.year, local.month, local.day), local.hour, local.minute);
+    final fresh = _db.slotAt(
+      DateTime(local.year, local.month, local.day),
+      local.hour,
+      local.minute,
+    );
     final contested =
-        local.hour == DemoDatabase.contestedHour && local.minute == DemoDatabase.contestedMinute;
+        local.hour == DemoDatabase.contestedHour &&
+        local.minute == DemoDatabase.contestedMinute;
     if (!fresh.isAvailable || contested) {
       // Lost slots are tracked by time, the same key slotAt uses (doctor-prefixed ids would never match).
       _db.lostSlotIds.add(DemoDatabase.slotId(fresh.startUtc));
@@ -128,13 +190,23 @@ class DemoAppointmentRepository implements AppointmentRepository {
   }
 
   @override
-  Future<Appointment> cancel({required String patientId, required String appointmentId, String? reason}) async {
+  Future<Appointment> cancel({
+    required String patientId,
+    required String appointmentId,
+    String? reason,
+  }) async {
     await _db.simulateLatency();
-    final index = _db.appointments.indexWhere((a) => a.id == appointmentId && a.patientId == patientId);
+    final index = _db.appointments.indexWhere(
+      (a) => a.id == appointmentId && a.patientId == patientId,
+    );
     // Like the real API: a missing appointment and someone else's look the same.
-    if (index < 0) throw const AppError(ErrorKind.forbidden, 'not found or not yours');
+    if (index < 0) {
+      throw const AppError(ErrorKind.forbidden, 'not found or not yours');
+    }
     final current = _db.appointments[index];
-    if (!current.holdsSlot) throw const AppError(ErrorKind.conflict, 'not cancellable');
+    if (!current.holdsSlot) {
+      throw const AppError(ErrorKind.conflict, 'not cancellable');
+    }
     final cancelled = current.copyWith(status: AppointmentStatus.cancelled);
     _db.appointments[index] = cancelled;
     return cancelled;

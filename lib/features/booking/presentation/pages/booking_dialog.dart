@@ -11,6 +11,7 @@ import 'package:medicalbooking_portal/features/booking/presentation/controllers/
 import 'package:medicalbooking_portal/features/booking/presentation/widgets/booking_aside.dart';
 import 'package:medicalbooking_portal/features/booking/presentation/widgets/booking_summary.dart';
 import 'package:medicalbooking_portal/features/booking/presentation/widgets/service_picker.dart';
+import 'package:medicalbooking_portal/features/booking/presentation/widgets/sede_picker.dart';
 import 'package:medicalbooking_portal/features/booking/presentation/widgets/slot_picker.dart';
 import 'package:medicalbooking_portal/features/booking/presentation/widgets/specialty_doctor_picker.dart';
 import 'package:medicalbooking_portal/features/catalog/domain/entities/catalog.dart';
@@ -48,15 +49,24 @@ class _BookingDialogState extends State<BookingDialog> {
           child: Center(child: CircularProgressIndicator(color: Colors.white)),
         );
       }
-      return _BookingFlow(services: catalog.services, initialServiceId: widget.serviceId);
+      return _BookingFlow(
+        services: catalog.services,
+        branches: catalog.branches,
+        initialServiceId: widget.serviceId,
+      );
     },
   );
 }
 
 class _BookingFlow extends StatefulWidget {
-  const _BookingFlow({required this.services, this.initialServiceId});
+  const _BookingFlow({
+    required this.services,
+    required this.branches,
+    this.initialServiceId,
+  });
 
   final List<MedicalService> services;
+  final List<Branch> branches;
   final String? initialServiceId;
 
   @override
@@ -72,16 +82,22 @@ class _BookingFlowState extends State<_BookingFlow> {
   void initState() {
     super.initState();
     final deps = AppScope.of(context);
-    _controller = BookingController(
-      getDaySlots: deps.getDaySlots,
-      listSpecialties: deps.listSpecialties,
-      listDoctors: deps.listDoctors,
-      getMyLabOrders: deps.getMyLabOrders,
-      reserveAppointment: deps.reserveAppointment,
-      session: deps.session,
-      services: widget.services,
-      initialServiceId: widget.initialServiceId,
-    )..loadSpecialties()..loadSlots();
+    _controller =
+        BookingController(
+            getDaySlots: deps.getDaySlots,
+            listSpecialties: deps.listSpecialties,
+            listDoctors: deps.listDoctors,
+            getMyLabOrders: deps.getMyLabOrders,
+            reserveAppointment: deps.reserveAppointment,
+            session: deps.session,
+            services: widget.services,
+            branches: widget.branches,
+            devicePosition: deps.deviceLocation.currentPosition,
+            initialServiceId: widget.initialServiceId,
+          )
+          ..loadSpecialties()
+          ..loadSlots()
+          ..chooseDefaultSede();
   }
 
   @override
@@ -96,7 +112,11 @@ class _BookingFlowState extends State<_BookingFlow> {
     final appointment = await _controller.confirm(reason: _reason.text);
     if (appointment != null && mounted) {
       // Close the modal and show the portal with the new appointment on top.
-      navigator.pushNamedAndRemoveUntil(Routes.portal, (route) => route.isFirst, arguments: appointment.id);
+      navigator.pushNamedAndRemoveUntil(
+        Routes.portal,
+        (route) => route.isFirst,
+        arguments: appointment.id,
+      );
     }
   }
 
@@ -115,10 +135,20 @@ class _BookingFlowState extends State<_BookingFlow> {
           bullets: const [],
           footerLabel: 'Hora de la sede',
           footerNote: 'UTC-5',
-          aside: BookingAside(service: c.service, slot: c.selectedSlot, day: c.day, holdMinutes: hold),
+          aside: BookingAside(
+            service: c.service,
+            slot: c.selectedSlot,
+            day: c.day,
+            holdMinutes: hold,
+          ),
           header: _Header(step: _step),
           // Pinned under the scrolling form, so "Continuar" is always visible with what was chosen.
-          action: _step == 1 ? _Action(controller: c, onContinue: () => setState(() => _step = 2)) : null,
+          action: _step == 1
+              ? _Action(
+                  controller: c,
+                  onContinue: () => setState(() => _step = 2),
+                )
+              : null,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -126,7 +156,11 @@ class _BookingFlowState extends State<_BookingFlow> {
               if (_step == 1) ...[
                 const _Label('1 · Servicio'),
                 const SizedBox(height: 8),
-                ServicePicker(services: c.services, selected: c.service, onSelect: c.selectService),
+                ServicePicker(
+                  services: c.services,
+                  selected: c.service,
+                  onSelect: c.selectService,
+                ),
                 const SizedBox(height: 18),
                 // Only a consultation has a specialty and a doctor; lab services go straight to the time.
                 if (c.service.needsDoctor) ...[
@@ -138,7 +172,9 @@ class _BookingFlowState extends State<_BookingFlow> {
                     loading: c.loadingSpecialties,
                     error: c.specialtiesError,
                     // The consultation's specialty is fixed: its one chip is shown selected and cannot be changed.
-                    onSelect: c.service.needsDoctor ? (_) {} : c.selectSpecialty,
+                    onSelect: c.service.needsDoctor
+                        ? (_) {}
+                        : c.selectSpecialty,
                     onRetry: c.loadSpecialties,
                   ),
                 ],
@@ -163,17 +199,29 @@ class _BookingFlowState extends State<_BookingFlow> {
                 ],
                 if (!c.doctorFirst || c.doctor != null) ...[
                   const SizedBox(height: 18),
+                  if (c.sedeFilterAvailable) ...[
+                    const _Label('Sede'),
+                    const SizedBox(height: 8),
+                    SedePicker(
+                      sedes: c.sedes,
+                      selected: c.sede,
+                      offered: c.sedesWithFreeTimes,
+                      noFreeTimesHere: c.noFreeTimesInSede,
+                      onSelect: c.selectSede,
+                    ),
+                    const SizedBox(height: 18),
+                  ],
                   SlotPicker(
-                  days: c.days,
-                  selectedDay: c.day,
-                  slots: c.slots,
-                  selectedSlot: c.selectedSlot,
-                  loading: c.loadingSlots,
-                  error: c.slotsError,
-                  footnote: deps.isDemo ? _demoFootnote : _liveFootnote,
-                  onDay: c.selectDay,
-                  onSlot: c.selectSlot,
-                ),
+                    days: c.days,
+                    selectedDay: c.day,
+                    slots: c.visibleSlots,
+                    selectedSlot: c.selectedSlot,
+                    loading: c.loadingSlots,
+                    error: c.slotsError,
+                    footnote: deps.isDemo ? _demoFootnote : _liveFootnote,
+                    onDay: c.selectDay,
+                    onSlot: c.selectSlot,
+                  ),
                 ],
                 const SizedBox(height: 18),
                 const _PolicyNote(),
@@ -183,7 +231,10 @@ class _BookingFlowState extends State<_BookingFlow> {
                 TextField(
                   controller: _reason,
                   maxLength: ReserveAppointment.maxReasonLength,
-                  decoration: const InputDecoration(hintText: 'Ej.: control de glucosa en ayunas', counterText: ''),
+                  decoration: const InputDecoration(
+                    hintText: 'Ej.: control de glucosa en ayunas',
+                    counterText: '',
+                  ),
                 ),
               ] else ...[
                 BookingSummary(
@@ -201,7 +252,9 @@ class _BookingFlowState extends State<_BookingFlow> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
-                    onPressed: c.submitting ? null : () => setState(() => _step = 1),
+                    onPressed: c.submitting
+                        ? null
+                        : () => setState(() => _step = 1),
                     icon: const Icon(Icons.arrow_back, size: 16),
                     label: const Text('Cambiar servicio u hora'),
                   ),
@@ -227,19 +280,35 @@ class _Action extends StatelessWidget {
     final slot = controller.selectedSlot;
     final doctor = controller.doctor;
     final summary = slot == null
-        ? (controller.doctorFirst ? 'Elige un médico y un horario para continuar' : 'Elige un horario para continuar')
+        ? (controller.doctorFirst
+              ? 'Elige un médico y un horario para continuar'
+              : 'Elige un horario para continuar')
         : '${controller.service.name}${doctor == null ? '' : ' · ${doctor.name}'} · ${dayLabel(branchTime(slot.startUtc))} · ${timeLabel(branchTime(slot.startUtc))}';
-    final button = GradientButton(label: 'Continuar', trailing: Icons.arrow_forward, onPressed: slot == null ? null : onContinue);
+    final button = GradientButton(
+      label: 'Continuar',
+      trailing: Icons.arrow_forward,
+      onPressed: slot == null ? null : onContinue,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final summaryText = Text(
           summary,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 13, color: Tokens.slate600, fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            fontSize: 13,
+            color: Tokens.slate600,
+            fontWeight: FontWeight.w600,
+          ),
         );
         if (constraints.maxWidth >= 480) {
-          return Row(children: [Expanded(child: summaryText), const SizedBox(width: 20), SizedBox(width: 200, child: button)]);
+          return Row(
+            children: [
+              Expanded(child: summaryText),
+              const SizedBox(width: 20),
+              SizedBox(width: 200, child: button),
+            ],
+          );
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -268,7 +337,11 @@ class _PolicyNote extends StatelessWidget {
       children: [
         Text(
           'Política de cancelación',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Tokens.orangeDeep),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: Tokens.orangeDeep,
+          ),
         ),
         SizedBox(height: 6),
         Text(
@@ -288,7 +361,12 @@ class _Label extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text.toUpperCase(),
-    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: Tokens.blueText),
+    style: const TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 0.6,
+      color: Tokens.blueText,
+    ),
   );
 }
 
@@ -339,7 +417,14 @@ class _ReviewOrder extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(doctor.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Tokens.slate900)),
+          Text(
+            doctor.name,
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+              color: Tokens.slate900,
+            ),
+          ),
           const SizedBox(height: 2),
           Text(
             placed == null
@@ -367,11 +452,26 @@ class _Header extends StatelessWidget {
         children: [
           Container(width: 18, height: 2, color: Tokens.orange),
           const SizedBox(width: 8),
-          const Text('NUEVA CITA', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: Tokens.orangeDeep)),
+          const Text(
+            'NUEVA CITA',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.8,
+              color: Tokens.orangeDeep,
+            ),
+          ),
         ],
       ),
       const SizedBox(height: 6),
-      const Text('Reservar una cita', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: Tokens.slate900)),
+      const Text(
+        'Reservar una cita',
+        style: TextStyle(
+          fontSize: 26,
+          fontWeight: FontWeight.w800,
+          color: Tokens.slate900,
+        ),
+      ),
       const SizedBox(height: 14),
       _Stepper(step: step),
     ],
@@ -387,14 +487,24 @@ class _Stepper extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       _Step(1, 'Servicio y horario', active: step == 1, done: step > 1),
-      Container(width: 40, height: 2, margin: const EdgeInsets.symmetric(horizontal: 10), color: Tokens.slate200),
+      Container(
+        width: 40,
+        height: 2,
+        margin: const EdgeInsets.symmetric(horizontal: 10),
+        color: Tokens.slate200,
+      ),
       _Step(2, 'Confirmación', active: step == 2, done: false),
     ],
   );
 }
 
 class _Step extends StatelessWidget {
-  const _Step(this.number, this.label, {required this.active, required this.done});
+  const _Step(
+    this.number,
+    this.label, {
+    required this.active,
+    required this.done,
+  });
 
   final int number;
   final String label;
@@ -418,10 +528,24 @@ class _Step extends StatelessWidget {
           ),
           child: done
               ? const Icon(Icons.check, size: 14, color: Colors.white)
-              : Text('$number', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: on ? Colors.white : Tokens.muted)),
+              : Text(
+                  '$number',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: on ? Colors.white : Tokens.muted,
+                  ),
+                ),
         ),
         const SizedBox(width: 8),
-        Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: on ? Tokens.orangeDeep : Tokens.muted)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: on ? Tokens.orangeDeep : Tokens.muted,
+          ),
+        ),
       ],
     );
   }
