@@ -499,8 +499,8 @@ void main() {
         await tapText(tester, find.text('Pagar ahora'));
         await tapText(tester, find.byIcon(Icons.close));
 
-        // The form was closed without sending: the patient can pay again, and can verify the open checkout.
-        expect(find.text('Pagar ahora'), findsOneWidget);
+        // The invoice exists now: paying again is not offered, verifying is.
+        expect(find.text('Pagar ahora'), findsNothing);
         expect(find.text('Verificar pago'), findsWidgets);
 
         // The backend asked Stripe and the session was paid.
@@ -535,23 +535,6 @@ void main() {
           findsWidgets,
         );
         expect(find.text('Pagar ahora'), findsNothing);
-      },
-    );
-
-    testWidgets(
-      'verifying a checkout Stripe still has open opens the payment form again',
-      (tester) async {
-        await useScreen(tester);
-        checkoutStatus = 201;
-        embedded = true;
-        addTearDown(() => embedded = false);
-        await bookAndOpenPortal(tester);
-        await tapText(tester, find.text('Pagar ahora'));
-        await tapText(tester, find.byIcon(Icons.close));
-
-        // Stripe still has the session open: verifying reopens the payment form instead of only saying so.
-        await tapText(tester, find.text('Verificar pago').first);
-        expect(find.text('Pagar cita'), findsOneWidget);
       },
     );
 

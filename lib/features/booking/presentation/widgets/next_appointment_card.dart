@@ -36,9 +36,8 @@ class NextAppointmentCard extends StatelessWidget {
     final expires = a.reservationExpiresAt;
     final price = a.service.basePrice > 0 ? money(a.service.basePrice, a.service.currency) : null;
     final showPay = onPay != null && pending && !inProcess;
-    final showCheck = onCheckPayment != null && pending;
-    // An open checkout is paid or verified, never cancelled from here.
-    final showCancel = onCancel != null && a.cancellableAt(DateTime.now()) && !inProcess && !(pending && onCheckPayment != null);
+    final showCheck = onCheckPayment != null && inProcess;
+    final showCancel = onCancel != null && a.cancellableAt(DateTime.now()) && !inProcess;
     final note = paid
         ? 'Tu pago está confirmado. El laboratorio confirmará tu cita.'
         : inProcess
