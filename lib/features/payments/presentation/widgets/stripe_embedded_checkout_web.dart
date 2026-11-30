@@ -54,12 +54,14 @@ Widget stripeEmbeddedCheckout(
   required String? error,
   required bool errorIsTheCard,
   required void Function(PaymentSource source) onSubmit,
-}) => _StripeCheckout(key: ValueKey(checkout.clientSecret), checkout: checkout);
+  required VoidCallback onTouched,
+}) => _StripeCheckout(key: ValueKey(checkout.clientSecret), checkout: checkout, onTouched: onTouched);
 
 class _StripeCheckout extends StatefulWidget {
-  const _StripeCheckout({super.key, required this.checkout});
+  const _StripeCheckout({super.key, required this.checkout, required this.onTouched});
 
   final Embedded checkout;
+  final VoidCallback onTouched;
 
   @override
   State<_StripeCheckout> createState() => _StripeCheckoutState();
@@ -77,10 +79,19 @@ class _StripeCheckoutState extends State<_StripeCheckout> {
   bool _failed = false;
   bool _disposed = false;
 
+  // Stripe's card fields live in its own frame, so their content is not readable. Moving the focus into that
+  // frame (the window loses focus and the frame becomes the active element) is the closest signal that the
+  // patient started filling the form.
+  late final JSFunction _onWindowBlur = ((web.Event _) {
+    final active = web.document.activeElement;
+    if (active != null && active.tagName == 'IFRAME' && _host.contains(active)) widget.onTouched();
+  }).toJS;
+
   @override
   void initState() {
     super.initState();
     ui_web.platformViewRegistry.registerViewFactory(_viewType, (int _) => _host);
+    web.window.addEventListener('blur', _onWindowBlur);
     unawaited(_mount());
   }
 
@@ -113,6 +124,7 @@ class _StripeCheckoutState extends State<_StripeCheckout> {
   @override
   void dispose() {
     _disposed = true;
+    web.window.removeEventListener('blur', _onWindowBlur);
     _page?.destroy();
     super.dispose();
   }
