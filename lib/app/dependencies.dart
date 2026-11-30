@@ -2,6 +2,7 @@ import 'package:http/http.dart' as http;
 import 'package:medicalbooking_portal/core/http/api_client.dart';
 import 'package:medicalbooking_portal/core/http/backend_status.dart';
 import 'package:medicalbooking_portal/core/http/contingency_mode.dart';
+import 'package:medicalbooking_portal/core/http/read_only_notice.dart';
 import 'package:medicalbooking_portal/core/navigation/open_page.dart';
 import 'package:medicalbooking_portal/features/auth/data/repositories/demo_auth_repository.dart';
 import 'package:medicalbooking_portal/features/auth/data/repositories/http_auth_repository.dart';
@@ -78,6 +79,7 @@ import 'package:medicalbooking_portal/infrastructure/demo/demo_database.dart';
 class AppDependencies {
   AppDependencies._({
     required this.isDemo,
+    required this.readOnlyNotice,
     required this.session,
     required this.verifyEmail,
     required this.passwordReset,
@@ -122,6 +124,7 @@ class AppDependencies {
     final savedCards = DemoSavedCardRepository(db);
     return AppDependencies._(
       isDemo: true,
+      readOnlyNotice: ReadOnlyNotice(),
       session: _session(auth, store),
       verifyEmail: VerifyEmail(auth),
       passwordReset: PasswordReset(auth),
@@ -170,11 +173,13 @@ class AppDependencies {
     DeviceLocationPort? deviceLocation,
   }) {
     late final SessionController session;
+    final readOnlyNotice = ReadOnlyNotice();
     final api = ApiClient(
       client: client ?? http.Client(),
       baseUrl: apiBaseUrl,
       token: () => session.token,
       onUnauthorized: () => session.expire(),
+      readOnly: readOnlyNotice,
     );
     final auth = HttpAuthRepository(api);
     session = _session(auth, store ?? createSessionStore(), now: now);
@@ -187,6 +192,7 @@ class AppDependencies {
     final contingency = ContingencyMode(status: backendStatus);
     return AppDependencies._(
       isDemo: false,
+      readOnlyNotice: readOnlyNotice,
       backendStatus: backendStatus,
       contingency: contingency,
       getContingencyOrders: GetContingencyOrders(HttpContingencyResultsRepository(api)),
@@ -268,6 +274,9 @@ class AppDependencies {
 
   /// True when running on the in-memory demo, so screens can say so.
   final bool isDemo;
+
+  /// Read-only mode of the API (its primary database is down). Always off in the demo.
+  final ReadOnlyNotice readOnlyNotice;
 
   /// Polls the backend's dependency health and drives the banner. Null in the demo, which makes no requests.
   final BackendStatusService? backendStatus;
