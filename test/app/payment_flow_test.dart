@@ -137,6 +137,39 @@ void main() {
   );
 
   testWidgets(
+    'demo: leaving a payment form the patient touched asks first, and leaving does not send the payment',
+    (tester) async {
+      await bookInDemo(tester);
+      // Ticking the save box is touching the form.
+      await tapText(tester, find.text('Usar otra tarjeta'));
+      await tapText(tester, find.byType(CheckboxListTile));
+
+      await tapText(tester, find.byIcon(Icons.close));
+      expect(find.text('¿Seguro que deseas salir?'), findsOneWidget);
+      expect(find.text('No se enviará el pago.'), findsOneWidget);
+
+      await tapText(tester, find.text('Seguir pagando'));
+      expect(find.text('Pagar cita'), findsOneWidget);
+
+      await tapText(tester, find.byIcon(Icons.close));
+      await tapText(tester, find.text('Salir'));
+      expect(find.text('Pagar cita'), findsNothing);
+      expect(find.textContaining('Pago enviado'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'demo: leaving an untouched payment form closes it without asking',
+    (tester) async {
+      await bookInDemo(tester);
+
+      await tapText(tester, find.byIcon(Icons.close));
+      expect(find.text('¿Seguro que deseas salir?'), findsNothing);
+      expect(find.text('Pagar cita'), findsNothing);
+    },
+  );
+
+  testWidgets(
     'demo: the saved card is preselected and paying with it confirms the appointment',
     (tester) async {
       await bookInDemo(tester);
@@ -499,7 +532,7 @@ void main() {
         await tapText(tester, find.text('Pagar ahora'));
         await tapText(tester, find.byIcon(Icons.close));
 
-        // The invoice exists now: paying again is not offered, verifying is.
+        // The started payment has one action: verifying it, which reopens the form when Stripe has it open.
         expect(find.text('Pagar ahora'), findsNothing);
         expect(find.text('Verificar pago'), findsWidgets);
 
@@ -535,6 +568,23 @@ void main() {
           findsWidgets,
         );
         expect(find.text('Pagar ahora'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'verifying a checkout Stripe still has open opens the payment form again',
+      (tester) async {
+        await useScreen(tester);
+        checkoutStatus = 201;
+        embedded = true;
+        addTearDown(() => embedded = false);
+        await bookAndOpenPortal(tester);
+        await tapText(tester, find.text('Pagar ahora'));
+        await tapText(tester, find.byIcon(Icons.close));
+
+        // Stripe still has the session open: verifying reopens the payment form instead of only saying so.
+        await tapText(tester, find.text('Verificar pago').first);
+        expect(find.text('Pagar cita'), findsOneWidget);
       },
     );
 

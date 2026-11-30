@@ -277,14 +277,25 @@ class PortalController extends ChangeNotifier {
   }
 
   /// Asks the backend to settle the payment of [appointment] against the provider, and says where it stands. The
-  /// backend asks Stripe, so a payment already taken is confirmed even when its webhook has not arrived.
-  Future<void> checkPayment(Appointment appointment) => _run(() async {
+  /// backend asks Stripe, so a payment already taken is confirmed even when its webhook has not arrived. When Stripe
+  /// still has the session open, the checkout is reopened and returned so the patient can pay in it.
+  Future<CheckoutStart?> checkPayment(Appointment appointment) async {
     final patient = _session.patient;
-    if (patient == null) return;
-    final status = await _reconcileCheckout(patientId: patient.id, appointment: appointment);
-    if (status.state == CheckoutState.confirmed) _paid.add(appointment.id);
-    _setNotice(_paymentNotice(status));
-  });
+    if (patient == null) return null;
+    var reopen = false;
+    await _run(() async {
+      final status = await _reconcileCheckout(patientId: patient.id, appointment: appointment);
+      if (status.state == CheckoutState.confirmed) _paid.add(appointment.id);
+      reopen = _isOpenCheckout(status);
+      if (!reopen) _setNotice(_paymentNotice(status));
+    });
+    if (!reopen) return null;
+    return pay(appointment);
+  }
+
+  /// Stripe has not settled the attempt and the backend still allows paying it (retries left).
+  static bool _isOpenCheckout(CheckoutStatus status) =>
+      status.state == CheckoutState.pending && !status.retriesExhausted;
 
   /// The patient submitted the payment form. The reload brings back the card if it was saved.
   Future<void> paymentSent(Appointment appointment) => _run(() async {
@@ -295,12 +306,10 @@ class PortalController extends ChangeNotifier {
   /// Appointments whose payment was sent and still waits for the bank's confirmation (kept while the page is open).
   final Set<String> _processing = {};
 
-  /// The payment was sent, or was started in this tab and the appointment still waits for it: no "pay" button, so
-  /// it is never paid twice; the patient verifies it instead.
+  /// The patient already sent the payment form and the bank has not confirmed it yet: no "pay" button, so it is
+  /// never paid twice; the patient verifies it instead. A started but unsent checkout still offers "pay".
   bool isProcessing(Appointment appointment) =>
-      !isPaid(appointment) &&
-      (_processing.contains(appointment.id) ||
-      (appointment.status == AppointmentStatus.pendingPayment && canCheckPayment(appointment)));
+      !isPaid(appointment) && _processing.contains(appointment.id);
 
   /// Appointments whose payment the backend confirmed while the appointment itself still waits for payment.
   final Set<String> _paid = {};
