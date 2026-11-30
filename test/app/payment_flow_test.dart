@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/services.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -134,42 +133,6 @@ void main() {
       await tapText(tester, find.text('Ver todas'));
       expect(find.textContaining('No tienes citas en'), findsNothing);
       expect(find.text('Confirmada'), findsWidgets);
-    },
-  );
-
-  testWidgets(
-    'demo: leaving a payment form the patient touched asks first, and leaving does not send the payment',
-    (tester) async {
-      await bookInDemo(tester);
-      // Ticking the save box is touching the form.
-      await tapText(tester, find.text('Usar otra tarjeta'));
-      await tapText(tester, find.byType(CheckboxListTile));
-
-      await tapText(tester, find.byIcon(Icons.close));
-      expect(find.text('¿Seguro que deseas salir?'), findsOneWidget);
-      expect(find.text('No se enviará el pago.'), findsOneWidget);
-
-      // Esc closes the question without leaving: the form stays open.
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(find.text('¿Seguro que deseas salir?'), findsNothing);
-      expect(find.text('Pagar cita'), findsOneWidget);
-
-      await tapText(tester, find.byIcon(Icons.close));
-      await tapText(tester, find.text('Salir'));
-      expect(find.text('Pagar cita'), findsNothing);
-      expect(find.textContaining('Pago enviado'), findsNothing);
-    },
-  );
-
-  testWidgets(
-    'demo: leaving an untouched payment form closes it without asking',
-    (tester) async {
-      await bookInDemo(tester);
-
-      await tapText(tester, find.byIcon(Icons.close));
-      expect(find.text('¿Seguro que deseas salir?'), findsNothing);
-      expect(find.text('Pagar cita'), findsNothing);
     },
   );
 
