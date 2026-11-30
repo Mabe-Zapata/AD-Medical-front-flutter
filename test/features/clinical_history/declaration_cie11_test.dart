@@ -71,6 +71,39 @@ void main() {
     expect(find.text('BA05 · Faringitis'), findsNothing);
   });
 
+  testWidgets('the suggestions open upward when the code field sits at the bottom of the screen', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: SizedBox(
+              height: 300,
+              child: SingleChildScrollView(
+                child: DeclarationForm(
+                  kind: HistoryKind.antecedent,
+                  catalog: _sixCodes,
+                  today: DateTime(2026, 11, 30),
+                  onSubmit: (_) async {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.ensureVisible(find.byType(TextField).at(2));
+    await tester.tap(find.byType(TextField).at(2));
+    await tester.pumpAndSettle();
+
+    final field = tester.getRect(find.byType(TextField).at(2));
+    final firstOption = tester.getRect(find.text('BA00 · Asma'));
+    expect(firstOption.bottom, lessThanOrEqualTo(field.top));
+  });
+
   testWidgets('a code typed without picking it is refused and never sent', (tester) async {
     final sent = await _pumpForm(tester, []);
 
