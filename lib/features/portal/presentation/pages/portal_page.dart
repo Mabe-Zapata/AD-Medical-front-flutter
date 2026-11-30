@@ -271,8 +271,16 @@ class _PortalPageState extends State<PortalPage> {
   }
 
   Future<void> _pay(Appointment appointment) async {
+    await _openCheckout(appointment, await _controller.pay(appointment));
+  }
+
+  /// "Verificar pago": settles it with the backend, and opens the payment form again when Stripe has it open.
+  Future<void> _checkPayment(Appointment appointment) async {
+    await _openCheckout(appointment, await _controller.checkPayment(appointment));
+  }
+
+  Future<void> _openCheckout(Appointment appointment, CheckoutStart? start) async {
     final deps = AppScope.of(context);
-    final start = await _controller.pay(appointment);
     if (!mounted) return;
     switch (start) {
       case RedirectTo(:final page):
@@ -443,7 +451,7 @@ class _PortalPageState extends State<PortalPage> {
             onPay: _controller.working ? null : () => _pay(_featured!),
             onCheckPayment: _controller.working || !_controller.canCheckPayment(_featured!)
                 ? null
-                : () => _controller.checkPayment(_featured!),
+                : () => _checkPayment(_featured!),
             onCancel: _controller.working ? null : () => _confirmCancel(_featured!),
           ),
           const SizedBox(height: 20),
@@ -575,7 +583,7 @@ class _PortalPageState extends State<PortalPage> {
               : () => _confirmCancel(appointment),
           onCheckPayment: _controller.working || !_controller.canCheckPayment(appointment)
               ? null
-              : () => _controller.checkPayment(appointment),
+              : () => _checkPayment(appointment),
           onRefund: _controller.working || !_controller.canRefund(appointment)
               ? null
               : () => _askRefund(appointment),
