@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:medicalbooking_portal/core/domain/app_error.dart';
 import 'package:medicalbooking_portal/core/http/api_client.dart';
 import 'package:medicalbooking_portal/features/payments/data/repositories/http_saved_card_repository.dart';
 
@@ -57,6 +58,31 @@ void main() {
     expect(deletes, hasLength(1));
     expect(deletes.single.url.path, '/api/v1/me/payment-methods/pm_b');
     expect(deletes.single.headers['Authorization'], 'Bearer jwt');
+  });
+
+  test('a card setup retried after a lost answer reuses its key, and the next setup gets a new one', () async {
+    final keys = <String?>[];
+    var calls = 0;
+    final repo = HttpSavedCardRepository(
+      ApiClient(
+        baseUrl: 'http://api.test/api/v1',
+        token: () => 'jwt',
+        client: MockClient((request) async {
+          keys.add(request.headers['Idempotency-Key']);
+          calls++;
+          if (calls == 1) return _json({'detail': 'down'}, 503);
+          return _json({'client_secret': 'seti_secret_1', 'publishable_key': 'pk_test_1'}, 200);
+        }),
+      ),
+    );
+
+    await expectLater(repo.startSetup('u1'), throwsA(isA<AppError>()));
+    await repo.startSetup('u1');
+    await repo.startSetup('u1');
+
+    expect(keys, hasLength(3));
+    expect(keys[1], keys[0], reason: 'the retry of the same attempt must replay its key');
+    expect(keys[2], isNot(keys[1]), reason: 'a setup after a successful one is a new attempt');
   });
 
   test('removing with no card on file deletes nothing', () async {
