@@ -94,6 +94,12 @@ The portal degrades gracefully instead of inventing data:
 | No resend of the activation email, no phone at sign-up | The link expires after 24 h and cannot be requested again; the phone is not asked. |
 | `GET /public/sedes` returns every active sede sorted by name, with no creation date and no distance filter | The map asks for the device position on load and shows only the 5 closest sedes (list and markers). Without position it shows a "Buscar las sedes más cercanas" button and the first 5 sedes by name. Pending backend contract: a `limit` (5) and, with `lat`/`lon`, distance ordering; or a `creado_en` field so "recently created" can be shown. |
 
+## Read-only mode notice
+
+When the API answers `503` with `code: READ_ONLY_MODE`, the portal shows a notice above the page content. The next answer from the API removes it. Only pages built on `PageShell` show it.
+
+**Gap:** the notice does not say which database the fallback points to (Supabase or MongoDB Atlas). The `503` does not carry that information. The backend has to add the logical name to the error (never hosts or credentials). When it does, this notice shows it and this gap goes away.
+
 ## Quality bar
 
 `flutter analyze` clean, `flutter test` green, `flutter build web` succeeds. API-mode flows are verified

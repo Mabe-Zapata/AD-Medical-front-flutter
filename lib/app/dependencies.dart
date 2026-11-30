@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 import 'package:medicalbooking_portal/core/http/api_client.dart';
+import 'package:medicalbooking_portal/core/http/read_only_notice.dart';
 import 'package:medicalbooking_portal/core/navigation/open_page.dart';
 import 'package:medicalbooking_portal/features/auth/data/repositories/demo_auth_repository.dart';
 import 'package:medicalbooking_portal/features/auth/data/repositories/http_auth_repository.dart';
@@ -74,6 +75,7 @@ import 'package:medicalbooking_portal/infrastructure/demo/demo_database.dart';
 class AppDependencies {
   AppDependencies._({
     required this.isDemo,
+    required this.readOnlyNotice,
     required this.session,
     required this.verifyEmail,
     required this.passwordReset,
@@ -115,6 +117,7 @@ class AppDependencies {
     final savedCards = DemoSavedCardRepository(db);
     return AppDependencies._(
       isDemo: true,
+      readOnlyNotice: ReadOnlyNotice(),
       session: _session(auth, store),
       verifyEmail: VerifyEmail(auth),
       passwordReset: PasswordReset(auth),
@@ -163,11 +166,13 @@ class AppDependencies {
     DeviceLocationPort? deviceLocation,
   }) {
     late final SessionController session;
+    final readOnlyNotice = ReadOnlyNotice();
     final api = ApiClient(
       client: client ?? http.Client(),
       baseUrl: apiBaseUrl,
       token: () => session.token,
       onUnauthorized: () => session.expire(),
+      readOnly: readOnlyNotice,
     );
     final auth = HttpAuthRepository(api);
     session = _session(auth, store ?? createSessionStore(), now: now);
@@ -178,6 +183,7 @@ class AppDependencies {
     final content = DemoDatabase(latency: Duration.zero);
     return AppDependencies._(
       isDemo: false,
+      readOnlyNotice: readOnlyNotice,
       session: session,
       verifyEmail: VerifyEmail(auth),
       passwordReset: PasswordReset(auth),
@@ -256,6 +262,9 @@ class AppDependencies {
 
   /// True when running on the in-memory demo, so screens can say so.
   final bool isDemo;
+
+  /// Read-only mode of the API (its primary database is down). Always off in the demo.
+  final ReadOnlyNotice readOnlyNotice;
 
   /// Only set by the demo build, to prefill and explain the login form.
   final ({String email, String password})? demoCredentials;
