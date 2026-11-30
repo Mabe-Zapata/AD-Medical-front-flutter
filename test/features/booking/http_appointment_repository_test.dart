@@ -176,6 +176,54 @@ void main() {
     expect(jsonDecode(seen.body), {'horario_id': _slotId, 'servicio_id': _serviceId});
   });
 
+  test('a retry after a lost answer reuses the key of the same attempt, and another slot gets a new one', () async {
+    final keys = <String?>[];
+    var calls = 0;
+    final repo = _repo(
+      MockClient((request) async {
+        keys.add(request.headers['Idempotency-Key']);
+        calls++;
+        if (calls == 1) return _json({'detail': 'down'}, 503);
+        return _json({'id': 'apt-1', 'estado': 'PENDIENTE_PAGO', 'horario_id': _slotId, 'servicio_id': _serviceId}, 201);
+      }),
+    );
+    const otherSlotId = 'cccccccc-dddd-4eee-8fff-000000000000';
+    final otherSlot = TimeSlot(
+      id: otherSlotId,
+      startUtc: DateTime.utc(2026, 11, 4, 15),
+      endUtc: DateTime.utc(2026, 11, 4, 15, 30),
+      status: SlotStatus.available,
+      doctorId: 'doc-1',
+    );
+
+    await expectLater(
+      repo.reserve(patientId: 'u1', service: _service, slot: _slot, reason: 'chequeo'),
+      throwsA(isA<AppError>().having((e) => e.kind, 'kind', ErrorKind.unavailable)),
+    );
+    await repo.reserve(patientId: 'u1', service: _service, slot: _slot, reason: 'chequeo');
+    await repo.reserve(patientId: 'u1', service: _service, slot: otherSlot, reason: 'chequeo');
+
+    expect(keys, hasLength(3));
+    expect(keys[1], isNotNull);
+    expect(keys[1], keys[0], reason: 'the retry of the same attempt must replay its key');
+    expect(keys[2], isNot(keys[1]), reason: 'a different slot is a new attempt');
+  });
+
+  test('a new reservation after a successful one gets a new key', () async {
+    final keys = <String?>[];
+    final repo = _repo(
+      MockClient((request) async {
+        keys.add(request.headers['Idempotency-Key']);
+        return _json({'id': 'apt-1', 'estado': 'PENDIENTE_PAGO', 'horario_id': _slotId, 'servicio_id': _serviceId}, 201);
+      }),
+    );
+
+    await repo.reserve(patientId: 'u1', service: _service, slot: _slot, reason: 'chequeo');
+    await repo.reserve(patientId: 'u1', service: _service, slot: _slot, reason: 'chequeo');
+
+    expect(keys[1], isNot(keys[0]));
+  });
+
   test('a 409 means another patient took the slot', () async {
     final repo = _repo(MockClient((_) async => _json({'detail': 'slot unavailable'}, 409)));
     expect(await repo.reserve(patientId: 'u1', service: _service, slot: _slot), isA<SlotTaken>());

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:medicalbooking_portal/core/domain/app_error.dart';
+import 'package:medicalbooking_portal/core/http/contingency_mode.dart';
 import 'package:medicalbooking_portal/core/time/branch_time.dart';
 import 'package:medicalbooking_portal/features/auth/presentation/controllers/session_controller.dart';
 import 'package:medicalbooking_portal/features/booking/domain/entities/appointment.dart';
@@ -32,6 +33,7 @@ class BookingController extends ChangeNotifier {
     required this.branches,
     required this._devicePosition,
     String? initialServiceId,
+    this._contingency,
   }) : _service = services.firstWhere(
          (s) => s.id == initialServiceId,
          orElse: () => services.first,
@@ -53,6 +55,7 @@ class BookingController extends ChangeNotifier {
   final ListDoctors _listDoctors;
   final GetMyLabOrders _getMyLabOrders;
   final SessionController _session;
+  final ContingencyMode? _contingency;
   final List<MedicalService> services;
   final List<Branch> branches;
   final Future<DevicePosition?> Function() _devicePosition;
@@ -345,6 +348,12 @@ class BookingController extends ChangeNotifier {
 
   /// Returns the new appointment, or null when the slot was lost or the request failed.
   Future<Appointment?> confirm({String? reason}) async {
+    // Contingency mode: the replicas serve the screens and nothing is reserved.
+    if (_contingency?.active ?? false) {
+      _reserveError = describeError(const AppError(ErrorKind.readOnly, 'contingency mode'), overrides: _reserveOverrides);
+      _notify();
+      return null;
+    }
     final slot = _selectedSlot;
     final patient = _session.patient;
     if (slot == null || patient == null) return null;

@@ -18,7 +18,15 @@ class ApiClient {
     this.onUnauthorized,
     this.timeout = const Duration(seconds: 20),
     this.readOnly,
+    this.retryDelays = defaultRetryDelays,
   });
+
+  /// Waits before each automatic retry of a GET: at most three retries, doubling the wait.
+  static const List<Duration> defaultRetryDelays = [
+    Duration(milliseconds: 500),
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+  ];
 
   final http.Client _client;
 
@@ -35,8 +43,17 @@ class ApiClient {
   final void Function()? onUnauthorized;
   final Duration timeout;
 
+  /// One wait per automatic retry. Only GET requests are retried; the list length is the retry limit.
+  final List<Duration> retryDelays;
+
   Future<Object?> get(String path, {Map<String, String>? query, String? bearer}) =>
       _send('GET', path, query: query, bearer: bearer);
+
+  /// GET on the origin, outside `/api/v1` (for example `/health/dependencies`).
+  Future<Object?> getAtOrigin(String path) async {
+    final response = await _request('GET', path, atOrigin: true);
+    return response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));
+  }
 
   /// [authenticated] is false only for the login call, where a 401 means wrong credentials.
   Future<Object?> post(
@@ -50,9 +67,15 @@ class ApiClient {
 
   Future<Object?> delete(String path) => _send('DELETE', path);
 
-  Uri _uri(String path, Map<String, String>? query) {
-    final base = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
-    final uri = Uri.parse('$base$path');
+  Uri _uri(String path, Map<String, String>? query, {bool atOrigin = false}) {
+    final Uri uri;
+    if (atOrigin) {
+      // Same scheme and host as the API, without its `/api/v1` prefix.
+      uri = Uri.parse(baseUrl).replace(path: path);
+    } else {
+      final base = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
+      uri = Uri.parse('$base$path');
+    }
     // Origin-relative URLs resolve against the page, as `fetch` does in the browser.
     final absolute = uri.hasScheme ? uri : Uri.base.resolveUri(uri);
     return query == null ? absolute : absolute.replace(queryParameters: query);
@@ -90,6 +113,8 @@ class ApiClient {
     return response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));
   }
 
+  /// Sends the request. A GET that fails on a connection error or with 502, 503 or 504 is retried
+  /// after each wait in [retryDelays]; every other request is sent once.
   Future<http.Response> _request(
     String method,
     String path, {
@@ -99,10 +124,46 @@ class ApiClient {
     bool authenticated = true,
     String? bearer,
     String accept = 'application/json',
+    bool atOrigin = false,
   }) async {
-    final request = http.Request(method, _uri(path, query));
+    for (var retry = 0; ; retry++) {
+      try {
+        return await _attempt(
+          method,
+          path,
+          query: query,
+          body: body,
+          headers: headers,
+          authenticated: authenticated,
+          bearer: bearer,
+          accept: accept,
+          atOrigin: atOrigin,
+        );
+      } on AppError catch (error) {
+        if (method != 'GET' || !_isRetryable(error) || retry >= retryDelays.length) rethrow;
+        await Future<void>.delayed(retryDelays[retry]);
+      }
+    }
+  }
+
+  static bool _isRetryable(AppError error) =>
+      error.kind == ErrorKind.network || error.status == 502 || error.status == 503 || error.status == 504;
+
+  Future<http.Response> _attempt(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    Map<String, String>? headers,
+    required bool authenticated,
+    String? bearer,
+    required String accept,
+    required bool atOrigin,
+  }) async {
+    final request = http.Request(method, _uri(path, query, atOrigin: atOrigin));
     request.headers['Accept'] = accept;
-    final current = bearer ?? token?.call();
+    // The origin probe is public: it never carries the session token.
+    final current = atOrigin ? null : (bearer ?? token?.call());
     if (current != null) request.headers['Authorization'] = 'Bearer $current';
     if (headers != null) request.headers.addAll(headers);
     if (body != null) {

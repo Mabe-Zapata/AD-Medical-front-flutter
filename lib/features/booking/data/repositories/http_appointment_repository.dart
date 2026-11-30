@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:medicalbooking_portal/core/domain/app_error.dart';
 import 'package:medicalbooking_portal/core/domain/ids.dart';
 import 'package:medicalbooking_portal/core/http/api_client.dart';
@@ -22,6 +24,10 @@ class HttpAppointmentRepository implements AppointmentRepository {
   final ApiClient _api;
   final DateTime Function() _now;
   final List<Appointment> _mine = [];
+
+  /// The key of the reservation attempt still open, with the exact body it was sent for. Only a lost answer keeps
+  /// it open, so the retry of the same reservation replays the same key; any other outcome ends the attempt.
+  ({String body, String key})? _openReservation;
 
   @override
   Future<List<TimeSlot>> slotsForDay(DateTime day, {String? doctorId, String? serviceId}) async {
@@ -82,23 +88,26 @@ class HttpAppointmentRepository implements AppointmentRepository {
     if (!isUuid(service.id)) {
       throw const AppError(ErrorKind.validation, 'service id is not a UUID (see SERVICES_JSON)');
     }
+    final body = {'horario_id': slot.id, 'servicio_id': service.id, 'motivo': ?reason};
+    final encoded = jsonEncode(body);
+    // A retry of the same request after a lost answer reuses its key; anything else is a new attempt.
+    final open = _openReservation;
+    final key = open != null && open.body == encoded ? open.key : newIdempotencyKey();
+    _openReservation = (body: encoded, key: key);
+    final Map<String, dynamic> json;
     try {
-      final json =
-          await _api.post(
-                '/appointments',
-                // One key per attempt: a new reservation must never replay an old one.
-                headers: {'Idempotency-Key': newIdempotencyKey()},
-                body: {'horario_id': slot.id, 'servicio_id': service.id, 'motivo': ?reason},
-              )
-              as Map<String, dynamic>;
-      final appointment = _appointment(json, patientId: patientId, service: service, slot: slot);
-      _mine.insert(0, appointment);
-      return Reserved(appointment);
+      json =
+          await _api.post('/appointments', headers: {'Idempotency-Key': key}, body: body) as Map<String, dynamic>;
     } on AppError catch (error) {
+      if (!_isLostAnswer(error.kind)) _openReservation = null;
       // 409: another patient got the slot first.
       if (error.kind == ErrorKind.conflict) return SlotTaken(slot);
       rethrow;
     }
+    _openReservation = null;
+    final appointment = _appointment(json, patientId: patientId, service: service, slot: slot);
+    _mine.insert(0, appointment);
+    return Reserved(appointment);
   }
 
   @override
@@ -232,6 +241,9 @@ class HttpAppointmentRepository implements AppointmentRepository {
       reservationExpiresAt: expires is String ? DateTime.parse(expires).toUtc() : null,
     );
   }
+
+  /// The request may have been applied although its answer was lost: a timeout, a dropped connection, a 502/503/504.
+  bool _isLostAnswer(ErrorKind kind) => kind == ErrorKind.network || kind == ErrorKind.unavailable;
 
   AppointmentStatus _status(String code) => switch (code) {
     'PENDIENTE_PAGO' => AppointmentStatus.pendingPayment,

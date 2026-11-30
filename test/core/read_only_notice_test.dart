@@ -10,11 +10,13 @@ import 'package:medicalbooking_portal/core/http/read_only_notice.dart';
 http.Response _json(Object body, int status) =>
     http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
 
+// No automatic GET retries here: they would hide the first 503 and the notice is what these tests check.
 ApiClient _clientWith(ReadOnlyNotice notice, Future<http.Response> Function(http.Request) answer) =>
     ApiClient(
       client: MockClient(answer),
       baseUrl: 'http://api.test/api/v1',
       readOnly: notice,
+      retryDelays: const [],
     );
 
 void main() {
