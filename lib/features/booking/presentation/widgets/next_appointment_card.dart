@@ -35,7 +35,8 @@ class NextAppointmentCard extends StatelessWidget {
     final start = branchTime(a.slot.startUtc);
     final expires = a.reservationExpiresAt;
     final price = a.service.basePrice > 0 ? money(a.service.basePrice, a.service.currency) : null;
-    final showPay = onPay != null && pending && !inProcess;
+    // A started payment has one action: "Verificar pago", which reopens the form if Stripe still has it open.
+    final showPay = onPay != null && pending && !inProcess && onCheckPayment == null;
     final showCheck = onCheckPayment != null && pending;
     // An open checkout is paid or verified, never cancelled from here.
     final showCancel = onCancel != null && a.cancellableAt(DateTime.now()) && !inProcess && !(pending && onCheckPayment != null);

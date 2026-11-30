@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:medicalbooking_portal/app/app_scope.dart';
 import 'package:medicalbooking_portal/core/design/tokens.dart';
@@ -32,6 +34,25 @@ class _PaymentDialogState extends State<PaymentDialog> {
   bool _busy = false;
   String? _error;
   bool _cardProblem = false;
+
+  /// The patient has started filling the card form: leaving then needs a confirmation.
+  bool _touched = false;
+
+  /// Leaving with a started form asks first; nothing is sent by leaving.
+  Future<void> _confirmExit() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Seguro que deseas salir?'),
+        content: const Text('No se enviará el pago.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Seguir pagando')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Salir')),
+        ],
+      ),
+    );
+    if (leave == true && mounted) Navigator.of(context).pop();
+  }
 
   @override
   void didChangeDependencies() {
@@ -70,57 +91,65 @@ class _PaymentDialogState extends State<PaymentDialog> {
     final a = widget.appointment;
     // A price of zero means the listing did not say which service it was.
     final amount = a.service.basePrice > 0 ? money(a.service.basePrice, a.service.currency) : null;
-    return TwoPanelModal(
-      tag: 'Pago de tu cita',
-      headline: 'Paga sin salir de Medilo.',
-      bullets: const [
-        'El campo de tarjeta es de Stripe: Medilo nunca ve tu número.',
-        'Tu cita se confirma cuando el banco avisa el pago.',
-        'Mientras tanto, tu horario sigue retenido.',
-      ],
-      footerLabel: 'Pago en línea',
-      footerNote: 'Cifrado',
-      child: _sent
-          ? _Sent(onClose: () => Navigator.of(context).pop(true))
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Pagar cita',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Tokens.slate900),
-                ),
-                const SizedBox(height: 12),
-                Text(a.service.name, style: const TextStyle(fontWeight: FontWeight.w700, color: Tokens.slate900)),
-                Text(
-                  amount == null
-                      ? dateTimeLabel(branchTime(a.slot.startUtc))
-                      : '${dateTimeLabel(branchTime(a.slot.startUtc))} · $amount',
-                  style: const TextStyle(color: Tokens.muted, fontSize: 13),
-                ),
-                const SizedBox(height: 20),
-                FutureBuilder<SavedCard?>(
-                  future: _card,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState != ConnectionState.done) {
-                      return const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 32),
-                        child: Center(child: CircularProgressIndicator(color: Tokens.orange)),
+    // The close button and the system back both go through here: a started form asks before it closes.
+    return PopScope(
+      canPop: _sent || !_touched,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_confirmExit());
+      },
+      child: TwoPanelModal(
+        tag: 'Pago de tu cita',
+        headline: 'Paga sin salir de Medilo.',
+        bullets: const [
+          'El campo de tarjeta es de Stripe: Medilo nunca ve tu número.',
+          'Tu cita se confirma cuando el banco avisa el pago.',
+          'Mientras tanto, tu horario sigue retenido.',
+        ],
+        footerLabel: 'Pago en línea',
+        footerNote: 'Cifrado',
+        child: _sent
+            ? _Sent(onClose: () => Navigator.of(context).pop(true))
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Pagar cita',
+                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Tokens.slate900),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(a.service.name, style: const TextStyle(fontWeight: FontWeight.w700, color: Tokens.slate900)),
+                  Text(
+                    amount == null
+                        ? dateTimeLabel(branchTime(a.slot.startUtc))
+                        : '${dateTimeLabel(branchTime(a.slot.startUtc))} · $amount',
+                    style: const TextStyle(color: Tokens.muted, fontSize: 13),
+                  ),
+                  const SizedBox(height: 20),
+                  FutureBuilder<SavedCard?>(
+                    future: _card,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState != ConnectionState.done) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 32),
+                          child: Center(child: CircularProgressIndicator(color: Tokens.orange)),
+                        );
+                      }
+                      return AppScope.of(context).embeddedCheckout(
+                        context,
+                        checkout: widget.checkout,
+                        amountLabel: amount,
+                        savedCard: snapshot.data,
+                        busy: _busy,
+                        error: _error,
+                        errorIsTheCard: _cardProblem,
+                        onSubmit: _submit,
+                        onTouched: () => setState(() => _touched = true),
                       );
-                    }
-                    return AppScope.of(context).embeddedCheckout(
-                      context,
-                      checkout: widget.checkout,
-                      amountLabel: amount,
-                      savedCard: snapshot.data,
-                      busy: _busy,
-                      error: _error,
-                      errorIsTheCard: _cardProblem,
-                      onSubmit: _submit,
-                    );
-                  },
-                ),
-              ],
-            ),
+                    },
+                  ),
+                ],
+              ),
+      ),
     );
   }
 }
