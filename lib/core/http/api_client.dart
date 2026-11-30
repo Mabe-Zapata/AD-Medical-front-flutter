@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:medicalbooking_portal/core/domain/app_error.dart';
+import 'package:medicalbooking_portal/core/http/read_only_notice.dart';
 
 /// The code the backend sends with a 503 while its primary database is unreachable.
 const _readOnlyCode = 'READ_ONLY_MODE';
@@ -16,6 +17,7 @@ class ApiClient {
     this.token,
     this.onUnauthorized,
     this.timeout = const Duration(seconds: 20),
+    this.readOnly,
     this.retryDelays = defaultRetryDelays,
   });
 
@@ -27,6 +29,9 @@ class ApiClient {
   ];
 
   final http.Client _client;
+
+  /// Turned on by a READ_ONLY_MODE 503 and off by the next successful answer.
+  final ReadOnlyNotice? readOnly;
 
   /// Absolute (`https://host/api/v1`) or origin-relative (`/api/v1`).
   final String baseUrl;
@@ -175,8 +180,12 @@ class ApiClient {
       throw AppError(ErrorKind.network, e.message);
     }
 
-    if (response.statusCode >= 200 && response.statusCode < 300) return response;
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      readOnly?.leave();
+      return response;
+    }
     final error = _problem(response, authenticated: authenticated);
+    if (error.kind == ErrorKind.readOnly) readOnly?.enter();
     if (response.statusCode == 401 && authenticated && current != null) onUnauthorized?.call();
     throw error;
   }
