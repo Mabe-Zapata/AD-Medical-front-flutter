@@ -1,5 +1,7 @@
 import 'package:http/http.dart' as http;
 import 'package:medicalbooking_portal/core/http/api_client.dart';
+import 'package:medicalbooking_portal/core/http/backend_status.dart';
+import 'package:medicalbooking_portal/core/http/contingency_mode.dart';
 import 'package:medicalbooking_portal/core/navigation/open_page.dart';
 import 'package:medicalbooking_portal/features/auth/data/repositories/demo_auth_repository.dart';
 import 'package:medicalbooking_portal/features/auth/data/repositories/http_auth_repository.dart';
@@ -39,6 +41,8 @@ import 'package:medicalbooking_portal/features/clinical_history/domain/usecases/
 import 'package:medicalbooking_portal/features/clinical_history/presentation/controllers/clinical_history_controller.dart';
 import 'package:medicalbooking_portal/features/lab_results/data/repositories/demo_lab_results_repository.dart';
 import 'package:medicalbooking_portal/features/lab_results/data/repositories/http_lab_results_repository.dart';
+import 'package:medicalbooking_portal/features/lab_results/data/repositories/http_contingency_results_repository.dart';
+import 'package:medicalbooking_portal/features/lab_results/domain/usecases/get_contingency_orders.dart';
 import 'package:medicalbooking_portal/features/lab_results/domain/usecases/get_my_lab_orders.dart';
 import 'package:medicalbooking_portal/features/profile/data/repositories/demo_clinical_profile_repository.dart';
 import 'package:medicalbooking_portal/features/profile/data/repositories/http_clinical_profile_repository.dart';
@@ -103,6 +107,9 @@ class AppDependencies {
     required this.startCardSetup,
     this.payWithCard,
     this.demoCredentials,
+    this.backendStatus,
+    this.contingency,
+    this.getContingencyOrders,
   });
 
   factory AppDependencies.demo({Duration latency = const Duration(milliseconds: 600)}) {
@@ -176,8 +183,13 @@ class AppDependencies {
     final savedCards = HttpSavedCardRepository(api);
     final payments = HttpPaymentRepository(api, trail: createPaymentTrailStore());
     final content = DemoDatabase(latency: Duration.zero);
+    final backendStatus = BackendStatusService(fetch: () => api.getAtOrigin('/health/dependencies'));
+    final contingency = ContingencyMode(status: backendStatus);
     return AppDependencies._(
       isDemo: false,
+      backendStatus: backendStatus,
+      contingency: contingency,
+      getContingencyOrders: GetContingencyOrders(HttpContingencyResultsRepository(api)),
       session: session,
       verifyEmail: VerifyEmail(auth),
       passwordReset: PasswordReset(auth),
@@ -257,6 +269,15 @@ class AppDependencies {
   /// True when running on the in-memory demo, so screens can say so.
   final bool isDemo;
 
+  /// Polls the backend's dependency health and drives the banner. Null in the demo, which makes no requests.
+  final BackendStatusService? backendStatus;
+
+  /// Whether the screens read from the replicas while Azure SQL is down. Null in the demo.
+  final ContingencyMode? contingency;
+
+  /// The patient's results from the replica, used in contingency mode. Null in the demo.
+  final GetContingencyOrders? getContingencyOrders;
+
   /// Only set by the demo build, to prefill and explain the login form.
   final ({String email, String password})? demoCredentials;
 
@@ -308,6 +329,8 @@ class AppDependencies {
 
   /// Stops what the dependencies keep running (the session expiry timer).
   void dispose() {
+    contingency?.dispose();
+    backendStatus?.dispose();
     session.dispose();
     clinicalProfiles.dispose();
     clinicalHistory.dispose();

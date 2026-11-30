@@ -1,3 +1,4 @@
+import 'package:medicalbooking_portal/core/domain/app_error.dart';
 import 'package:medicalbooking_portal/core/http/api_client.dart';
 import 'package:medicalbooking_portal/core/http/idempotency_key.dart';
 import 'package:medicalbooking_portal/features/payments/domain/entities/card_setup.dart';
@@ -10,6 +11,10 @@ class HttpSavedCardRepository implements SavedCardRepository {
   HttpSavedCardRepository(this._api);
 
   final ApiClient _api;
+
+  /// The key of the setup attempt still open for a patient. Only a lost answer keeps it open, so the retry replays
+  /// the same key; any other outcome ends the attempt.
+  ({String patientId, String key})? _openSetup;
 
   @override
   Future<SavedCard?> defaultCard(String patientId) async {
@@ -30,12 +35,19 @@ class HttpSavedCardRepository implements SavedCardRepository {
   /// key go to the browser, which confirms the card with Stripe; nothing is stored here.
   @override
   Future<CardSetup> startSetup(String patientId) async {
-    final json =
-        await _api.post(
-              '/me/payment-methods/setup-intents',
-              headers: {'Idempotency-Key': newIdempotencyKey()},
-            )
-            as Map<String, dynamic>;
+    final open = _openSetup;
+    final key = open != null && open.patientId == patientId ? open.key : newIdempotencyKey();
+    _openSetup = (patientId: patientId, key: key);
+    final Map<String, dynamic> json;
+    try {
+      json =
+          await _api.post('/me/payment-methods/setup-intents', headers: {'Idempotency-Key': key})
+              as Map<String, dynamic>;
+    } on AppError catch (error) {
+      if (error.kind != ErrorKind.network && error.kind != ErrorKind.unavailable) _openSetup = null;
+      rethrow;
+    }
+    _openSetup = null;
     return CardSetup(
       clientSecret: json['client_secret'] as String,
       publishableKey: json['publishable_key'] as String,

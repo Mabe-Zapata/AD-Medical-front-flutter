@@ -23,6 +23,7 @@ import 'package:medicalbooking_portal/features/lab_results/presentation/widgets/
 import 'package:medicalbooking_portal/features/lab_results/presentation/widgets/results_dialog.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/sweet_alert.dart';
 import 'package:medicalbooking_portal/features/lab_results/presentation/widgets/results_pdf_preview.dart';
+import 'package:medicalbooking_portal/features/lab_results/presentation/widgets/contingency_orders_view.dart';
 import 'package:medicalbooking_portal/features/portal/presentation/controllers/portal_controller.dart';
 import 'package:medicalbooking_portal/features/portal/presentation/widgets/profile_summary.dart';
 import 'package:medicalbooking_portal/features/lab_results/presentation/report_failure_message.dart';
@@ -218,6 +219,8 @@ class _PortalPageState extends State<PortalPage> {
       removeSavedCard: deps.removeSavedCard,
       startCardSetup: deps.startCardSetup,
       session: deps.session,
+      contingency: deps.contingency,
+      getContingencyOrders: deps.getContingencyOrders,
     )..load();
     final patient = deps.session.patient;
     if (patient != null) deps.clinicalProfiles.load(patient.id);
@@ -473,7 +476,9 @@ class _PortalPageState extends State<PortalPage> {
               onSelected: (value) => setState(() => _tab = value),
               tabs: [
                 PillTab('Citas', count: _controller.appointments.length, icon: Icons.event_available_outlined),
-                PillTab('Resultados de laboratorio', count: _controller.orders.length, icon: Icons.science_outlined),
+                PillTab(
+                  'Resultados de laboratorio',
+                  count: _controller.contingency ? _controller.contingencyOrders.length : _controller.orders.length, icon: Icons.science_outlined),
                 const PillTab('Pagos', icon: Icons.credit_card_outlined),
               ],
             ),
@@ -510,7 +515,7 @@ class _PortalPageState extends State<PortalPage> {
           holderName: patient.displayName,
           demo: deps.isDemo,
           onRemove: _controller.working ? null : _confirmRemoveCard,
-          onAddCard: deps.isDemo || _controller.working ? null : _addCard,
+          onAddCard: deps.isDemo || _controller.working || _controller.contingency ? null : _addCard,
         )
       else
         ..._results(patient.displayName, isDemo: deps.isDemo),
@@ -589,7 +594,28 @@ class _PortalPageState extends State<PortalPage> {
     ];
   }
 
+  /// While Azure SQL is down the results come from the replica: read-only, under the backup notice, without a PDF.
+  List<Widget> _contingencyResults() {
+    final orders = _controller.contingencyOrders;
+    return [
+      if (orders.isEmpty)
+        const _Empty('Por ahora no hay resultados en la copia de respaldo. Vuelve a intentarlo más tarde.'),
+      ContingencyOrdersView(orders: pageOf(orders, _orderPage, _orderSize).toList()),
+      PaginationBar(
+        total: orders.length,
+        page: _orderPage,
+        pageSize: _orderSize,
+        onPage: (value) => setState(() => _orderPage = value),
+        onPageSize: (value) => setState(() {
+          _orderSize = value;
+          _orderPage = 0;
+        }),
+      ),
+    ];
+  }
+
   List<Widget> _results(String patientName, {required bool isDemo}) {
+    if (_controller.contingency) return _contingencyResults();
     final orders = _controller.orders;
     return [
       const InfoBanner(

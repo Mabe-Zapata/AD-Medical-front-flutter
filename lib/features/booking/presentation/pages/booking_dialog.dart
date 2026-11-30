@@ -88,6 +88,7 @@ class _BookingFlowState extends State<_BookingFlow> {
             listSpecialties: deps.listSpecialties,
             listDoctors: deps.listDoctors,
             getMyLabOrders: deps.getMyLabOrders,
+            contingency: deps.contingency,
             reserveAppointment: deps.reserveAppointment,
             session: deps.session,
             services: widget.services,

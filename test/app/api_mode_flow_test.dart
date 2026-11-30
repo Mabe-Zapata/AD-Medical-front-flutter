@@ -321,6 +321,10 @@ void main() {
             request.url.path == '/api/v1/public/sedes') {
           return _json({'items': []}, 200);
         }
+        // The backend health probe is not part of the verification: not recorded.
+        if (request.url.path == '/health/dependencies') {
+          return _json({'status': 'ok', 'checks': {'sql': 'up', 'supabase': 'up', 'mongo': 'up'}}, 200);
+        }
         calls.add(request.url);
         return accepted
             ? _json({'verified': true}, 200)
