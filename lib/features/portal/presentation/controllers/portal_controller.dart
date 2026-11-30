@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:medicalbooking_portal/core/domain/app_error.dart';
+import 'package:medicalbooking_portal/core/http/contingency_mode.dart';
 import 'package:medicalbooking_portal/features/auth/presentation/controllers/session_controller.dart';
 import 'package:medicalbooking_portal/features/booking/domain/entities/appointment.dart';
 import 'package:medicalbooking_portal/features/booking/domain/usecases/cancel_appointment.dart';
 import 'package:medicalbooking_portal/features/booking/domain/usecases/get_my_appointments.dart';
+import 'package:medicalbooking_portal/features/lab_results/domain/entities/contingency_order.dart';
 import 'package:medicalbooking_portal/features/lab_results/domain/entities/lab_order.dart';
+import 'package:medicalbooking_portal/features/lab_results/domain/usecases/get_contingency_orders.dart';
 import 'package:medicalbooking_portal/features/lab_results/domain/usecases/get_my_lab_orders.dart';
 import 'package:medicalbooking_portal/features/payments/domain/entities/checkout_start.dart';
 import 'package:medicalbooking_portal/features/payments/domain/entities/checkout_status.dart';
@@ -39,7 +42,11 @@ class PortalController extends ChangeNotifier {
     required this._removeSavedCard,
     required this._startCardSetup,
     required this._session,
-  });
+    this._contingency,
+    this._getContingencyOrders,
+  }) {
+    _contingency?.addListener(_onContingencyChanged);
+  }
 
   static const _payOverrides = {
     ErrorKind.forbidden: 'No se pudo iniciar el pago de esta cita.',
@@ -65,9 +72,12 @@ class PortalController extends ChangeNotifier {
   final RemoveSavedCard _removeSavedCard;
   final StartCardSetup _startCardSetup;
   final SessionController _session;
+  final ContingencyMode? _contingency;
+  final GetContingencyOrders? _getContingencyOrders;
 
   List<Appointment> _appointments = const [];
   List<LabOrder> _orders = const [];
+  List<ContingencyOrder> _contingencyOrders = const [];
   SavedCard? _card;
   bool _loading = false;
   bool _working = false;
@@ -117,6 +127,12 @@ class PortalController extends ChangeNotifier {
   List<Appointment> get appointments => _appointments;
   List<LabOrder> get orders => _orders;
 
+  /// True while the results come from the replicas and writes are refused (contingency mode).
+  bool get contingency => _contingency?.active ?? false;
+
+  /// The results the replicas served while in contingency mode: read-only, with no PDF.
+  List<ContingencyOrder> get contingencyOrders => _contingencyOrders;
+
   /// The patient's default card, or null when there is none.
   SavedCard? get card => _card;
   bool get loading => _loading;
@@ -133,19 +149,61 @@ class PortalController extends ChangeNotifier {
     _setError(null);
     _notify();
     try {
-      final results = await Future.wait([
-        _getMyAppointments(patient.id),
-        _getMyLabOrders(patient.id),
-        _getSavedCard(patient.id),
-      ]);
-      _appointments = results[0] as List<Appointment>;
-      _orders = results[1] as List<LabOrder>;
-      _card = results[2] as SavedCard?;
+      // While the status says SQL is down the primary is not asked; otherwise a read tries it, and a success
+      // switches a read-only failure back off.
+      if (_contingency?.sqlDown ?? false) {
+        await _loadContingency();
+      } else {
+        await _loadPrimary(patient.id);
+      }
     } catch (error) {
       _setError(describeError(error));
     }
     _loading = false;
     _notify();
+  }
+
+  /// Reads the appointments, the lab orders and the saved card from the primary. A 503 READ_ONLY_MODE switches the
+  /// screens to the replicas instead of failing.
+  Future<void> _loadPrimary(String patientId) async {
+    try {
+      final results = await Future.wait([
+        _getMyAppointments(patientId),
+        _getMyLabOrders(patientId),
+        _getSavedCard(patientId),
+      ]);
+      _appointments = results[0] as List<Appointment>;
+      _orders = results[1] as List<LabOrder>;
+      _card = results[2] as SavedCard?;
+      _contingency?.markPrimaryOk();
+    } on AppError catch (error) {
+      final mode = _contingency;
+      if (error.kind != ErrorKind.readOnly || mode == null || _getContingencyOrders == null) rethrow;
+      mode.markReadOnly();
+      await _loadContingency();
+    }
+  }
+
+  /// The patient's results from the replica. Appointments and the saved card keep the last values read from the
+  /// primary: the replicas do not serve them.
+  Future<void> _loadContingency() async {
+    final read = _getContingencyOrders;
+    if (read == null) return;
+    _contingencyOrders = await read();
+  }
+
+  /// Reloads when the mode switches (the status changed, or a primary read failed), so the screens follow it.
+  void _onContingencyChanged() {
+    if (_disposed || _loading || _session.patient == null) return;
+    load();
+  }
+
+  /// Writes are refused in contingency mode: the patient sees the read-only message and nothing is sent.
+  bool _refuseWrite(Map<ErrorKind, String> overrides) {
+    if (!contingency) return false;
+    _setError(describeError(const AppError(ErrorKind.readOnly, 'contingency mode'), overrides: overrides));
+    _notify();
+    return true;
   }
 
   Future<void> cancel(Appointment appointment, {String? reason}) async {
@@ -336,6 +394,7 @@ class PortalController extends ChangeNotifier {
     Map<ErrorKind, String> overrides = const {},
     ErrorView Function(Object)? describe,
   }) async {
+    if (_refuseWrite(overrides)) return;
     _working = true;
     _setError(null);
     _setNotice(null);
@@ -356,6 +415,7 @@ class PortalController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _contingency?.removeListener(_onContingencyChanged);
     _noticeTimer?.cancel();
     _errorTimer?.cancel();
     _disposed = true;
