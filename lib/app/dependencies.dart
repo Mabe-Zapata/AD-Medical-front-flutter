@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 import 'package:medicalbooking_portal/core/http/api_client.dart';
+import 'package:medicalbooking_portal/core/http/backend_status.dart';
 import 'package:medicalbooking_portal/core/navigation/open_page.dart';
 import 'package:medicalbooking_portal/features/auth/data/repositories/demo_auth_repository.dart';
 import 'package:medicalbooking_portal/features/auth/data/repositories/http_auth_repository.dart';
@@ -103,6 +104,7 @@ class AppDependencies {
     required this.startCardSetup,
     this.payWithCard,
     this.demoCredentials,
+    this.backendStatus,
   });
 
   factory AppDependencies.demo({Duration latency = const Duration(milliseconds: 600)}) {
@@ -176,8 +178,10 @@ class AppDependencies {
     final savedCards = HttpSavedCardRepository(api);
     final payments = HttpPaymentRepository(api, trail: createPaymentTrailStore());
     final content = DemoDatabase(latency: Duration.zero);
+    final backendStatus = BackendStatusService(fetch: () => api.getAtOrigin('/health/dependencies'));
     return AppDependencies._(
       isDemo: false,
+      backendStatus: backendStatus,
       session: session,
       verifyEmail: VerifyEmail(auth),
       passwordReset: PasswordReset(auth),
@@ -257,6 +261,9 @@ class AppDependencies {
   /// True when running on the in-memory demo, so screens can say so.
   final bool isDemo;
 
+  /// Polls the backend's dependency health and drives the banner. Null in the demo, which makes no requests.
+  final BackendStatusService? backendStatus;
+
   /// Only set by the demo build, to prefill and explain the login form.
   final ({String email, String password})? demoCredentials;
 
@@ -308,6 +315,7 @@ class AppDependencies {
 
   /// Stops what the dependencies keep running (the session expiry timer).
   void dispose() {
+    backendStatus?.dispose();
     session.dispose();
     clinicalProfiles.dispose();
     clinicalHistory.dispose();
