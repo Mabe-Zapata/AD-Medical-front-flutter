@@ -334,12 +334,31 @@ class _DeclarationFormState extends State<DeclarationForm> {
 
   /// The CIE-11 code is picked from the catalog: the first five entries when the field is empty,
   /// and search results once at least two letters are typed.
-  Widget _cie11Picker(Set<String> problems) => Autocomplete<CatalogOption>(
+  Widget _cie11Picker(Set<String> problems) => RawAutocomplete<CatalogOption>(
     textEditingController: _cie11,
     focusNode: _cie11Focus,
     displayStringForOption: _cie11Label,
-    // Room for the five suggestions without scrolling (the default panel shows about four rows).
-    optionsMaxHeight: 280,
+    // Opens upward when the field sits low in the dialog, so the list is never cut off at the bottom.
+    optionsViewOpenDirection: OptionsViewOpenDirection.mostSpace,
+    optionsViewBuilder: (context, onSelected, options) => Align(
+      alignment: Alignment.topLeft,
+      child: Material(
+        elevation: 4,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          // Room for the five suggestions (one 56 px row each) without scrolling.
+          constraints: const BoxConstraints(maxHeight: 280),
+          child: ListView(
+            padding: EdgeInsets.zero,
+            shrinkWrap: true,
+            children: [
+              for (final option in options)
+                ListTile(title: Text(_cie11Label(option)), onTap: () => onSelected(option)),
+            ],
+          ),
+        ),
+      ),
+    ),
     optionsBuilder: (value) async {
       final query = value.text.trim();
       if (query.isEmpty) {
