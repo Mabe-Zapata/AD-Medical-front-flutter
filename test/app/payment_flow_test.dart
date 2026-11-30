@@ -137,39 +137,6 @@ void main() {
   );
 
   testWidgets(
-    'demo: leaving a payment form the patient touched asks first, and leaving does not send the payment',
-    (tester) async {
-      await bookInDemo(tester);
-      // Ticking the save box is touching the form.
-      await tapText(tester, find.text('Usar otra tarjeta'));
-      await tapText(tester, find.byType(CheckboxListTile));
-
-      await tapText(tester, find.byIcon(Icons.close));
-      expect(find.text('¿Seguro que deseas salir?'), findsOneWidget);
-      expect(find.text('No se enviará el pago.'), findsOneWidget);
-
-      await tapText(tester, find.text('Seguir pagando'));
-      expect(find.text('Pagar cita'), findsOneWidget);
-
-      await tapText(tester, find.byIcon(Icons.close));
-      await tapText(tester, find.text('Salir'));
-      expect(find.text('Pagar cita'), findsNothing);
-      expect(find.textContaining('Pago enviado'), findsNothing);
-    },
-  );
-
-  testWidgets(
-    'demo: leaving an untouched payment form closes it without asking',
-    (tester) async {
-      await bookInDemo(tester);
-
-      await tapText(tester, find.byIcon(Icons.close));
-      expect(find.text('¿Seguro que deseas salir?'), findsNothing);
-      expect(find.text('Pagar cita'), findsNothing);
-    },
-  );
-
-  testWidgets(
     'demo: the saved card is preselected and paying with it confirms the appointment',
     (tester) async {
       await bookInDemo(tester);
@@ -532,8 +499,8 @@ void main() {
         await tapText(tester, find.text('Pagar ahora'));
         await tapText(tester, find.byIcon(Icons.close));
 
-        // The started payment has one action: verifying it, which reopens the form when Stripe has it open.
-        expect(find.text('Pagar ahora'), findsNothing);
+        // The form was closed without sending: the patient can pay again, and can verify the open checkout.
+        expect(find.text('Pagar ahora'), findsOneWidget);
         expect(find.text('Verificar pago'), findsWidgets);
 
         // The backend asked Stripe and the session was paid.

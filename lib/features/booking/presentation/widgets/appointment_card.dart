@@ -87,8 +87,7 @@ class AppointmentCard extends StatelessWidget {
       'Ref: ${appointmentRef(a.id)}',
     ].join(' · ');
     final actions = [
-      // A started payment has one action: "Verificar pago", which reopens the form if Stripe still has it open.
-      if (onPay != null && pending && !inProcess && onCheckPayment == null)
+      if (onPay != null && pending && !inProcess)
         FilledButton.icon(onPressed: onPay, icon: const Icon(Icons.lock_outline, size: 18), label: const Text('Pagar ahora')),
       if (onCheckPayment != null && pending)
         TextButton(onPressed: onCheckPayment, child: const Text('Verificar pago')),
