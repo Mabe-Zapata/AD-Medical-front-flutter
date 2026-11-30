@@ -45,6 +45,9 @@ import 'package:medicalbooking_portal/features/lab_results/data/repositories/htt
 import 'package:medicalbooking_portal/features/lab_results/data/repositories/http_contingency_results_repository.dart';
 import 'package:medicalbooking_portal/features/lab_results/domain/usecases/get_contingency_orders.dart';
 import 'package:medicalbooking_portal/features/lab_results/domain/usecases/get_my_lab_orders.dart';
+import 'package:medicalbooking_portal/features/past_consultations/data/repositories/demo_past_consultation_repository.dart';
+import 'package:medicalbooking_portal/features/past_consultations/data/repositories/http_past_consultation_repository.dart';
+import 'package:medicalbooking_portal/features/past_consultations/domain/usecases/get_past_consultations.dart';
 import 'package:medicalbooking_portal/features/profile/data/repositories/demo_clinical_profile_repository.dart';
 import 'package:medicalbooking_portal/features/profile/data/repositories/http_clinical_profile_repository.dart';
 import 'package:medicalbooking_portal/features/profile/domain/usecases/load_clinical_profile.dart';
@@ -96,6 +99,7 @@ class AppDependencies {
     required this.cancelAppointment,
     required this.getMyLabOrders,
     required this.downloadResultsReport,
+    required this.getPastConsultations,
     required this.startCheckout,
     required this.getCheckoutStatus,
     required this.reconcileCheckout,
@@ -144,6 +148,7 @@ class AppDependencies {
       cancelAppointment: CancelAppointment(appointments),
       getMyLabOrders: GetMyLabOrders(labs),
       downloadResultsReport: DownloadResultsReport(labs),
+      getPastConsultations: GetPastConsultations(DemoPastConsultationRepository(db)),
       startCheckout: StartCheckout(payments),
       getCheckoutStatus: GetCheckoutStatus(payments),
       reconcileCheckout: ReconcileCheckout(payments),
@@ -233,6 +238,7 @@ class AppDependencies {
       cancelAppointment: CancelAppointment(appointments),
       getMyLabOrders: GetMyLabOrders(labs),
       downloadResultsReport: DownloadResultsReport(labs),
+      getPastConsultations: GetPastConsultations(HttpPastConsultationRepository(api)),
       startCheckout: StartCheckout(payments),
       getCheckoutStatus: GetCheckoutStatus(payments),
       reconcileCheckout: ReconcileCheckout(payments),
@@ -308,6 +314,9 @@ class AppDependencies {
   final CancelAppointment cancelAppointment;
   final GetMyLabOrders getMyLabOrders;
   final DownloadResultsReport downloadResultsReport;
+
+  /// The patient's closed consultations (diagnosis and plan), shown per past appointment.
+  final GetPastConsultations getPastConsultations;
   final StartCheckout startCheckout;
   final GetCheckoutStatus getCheckoutStatus;
   final ReconcileCheckout reconcileCheckout;

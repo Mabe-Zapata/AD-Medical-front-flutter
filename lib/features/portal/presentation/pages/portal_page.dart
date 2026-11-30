@@ -21,6 +21,7 @@ import 'package:medicalbooking_portal/features/portal/presentation/widgets/summa
 import 'package:medicalbooking_portal/features/lab_results/domain/entities/lab_order.dart';
 import 'package:medicalbooking_portal/features/lab_results/presentation/widgets/order_card.dart';
 import 'package:medicalbooking_portal/features/lab_results/presentation/widgets/results_dialog.dart';
+import 'package:medicalbooking_portal/features/past_consultations/presentation/widgets/past_consultation_dialog.dart';
 import 'package:medicalbooking_portal/shared/presentation/molecules/sweet_alert.dart';
 import 'package:medicalbooking_portal/features/lab_results/presentation/widgets/results_pdf_preview.dart';
 import 'package:medicalbooking_portal/features/lab_results/presentation/widgets/contingency_orders_view.dart';
@@ -578,6 +579,11 @@ class _PortalPageState extends State<PortalPage> {
           onRefund: _controller.working || !_controller.canRefund(appointment)
               ? null
               : () => _askRefund(appointment),
+          onConsultation: () => showPastConsultationDialog(
+            context,
+            appointment: appointment,
+            load: AppScope.of(context).getPastConsultations,
+          ),
         ),
         const SizedBox(height: 14),
       ],

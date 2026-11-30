@@ -22,9 +22,12 @@ String appointmentRef(String id) => id.length > 8 ? id.substring(0, 8).toUpperCa
 /// Presentational: one appointment as a compact row (date tile, what and when, state), with the actions that make
 /// sense for that state underneath on a phone and at the end of the row on a wide screen.
 class AppointmentCard extends StatelessWidget {
-  const AppointmentCard(this.appointment, {super.key, this.onCancel, this.onPay, this.onCheckPayment, this.onRefund, this.processing = false, this.paid = false});
+  const AppointmentCard(this.appointment, {super.key, this.onCancel, this.onPay, this.onCheckPayment, this.onRefund, this.onConsultation, this.processing = false, this.paid = false});
 
   final Appointment appointment;
+
+  /// Shown only on a completed appointment: opens what the doctor recorded at its close.
+  final VoidCallback? onConsultation;
 
   /// The payment was sent and the bank has not confirmed it yet: no pay or cancel buttons, a notice instead.
   final bool processing;
@@ -90,6 +93,8 @@ class AppointmentCard extends StatelessWidget {
         TextButton(onPressed: onCheckPayment, child: const Text('Verificar pago')),
       if (onRefund != null && a.status == AppointmentStatus.cancelled)
         TextButton(onPressed: onRefund, child: const Text('Pedir reembolso')),
+      if (onConsultation != null && a.status == AppointmentStatus.completed)
+        TextButton(onPressed: onConsultation, child: const Text('Ver consulta')),
       if (onCancel != null && a.cancellableAt(DateTime.now()) && !inProcess)
         TextButton(
           onPressed: onCancel,
