@@ -19,8 +19,6 @@ typedef EmbeddedCheckoutBuilder =
       required String? error,
       required bool errorIsTheCard,
       required void Function(PaymentSource source) onSubmit,
-      /// Called once the patient has touched the card form, so leaving it asks for confirmation.
-      required VoidCallback onTouched,
     });
 
 /// What the API mode shows until Stripe's own form is mounted: it says so and charges nothing. A mock here would
@@ -34,7 +32,6 @@ Widget unavailableEmbeddedCheckout(
   required String? error,
   required bool errorIsTheCard,
   required void Function(PaymentSource source) onSubmit,
-  required VoidCallback onTouched,
 }) => const InfoBanner(
   message:
       'El formulario de pago de Stripe todavía no está integrado en el portal, así que no se cobró nada. Tu cita sigue reservada: inténtalo más adelante o contacta al laboratorio.',
@@ -62,7 +59,6 @@ Widget mockEmbeddedCheckout(
   required String? error,
   required bool errorIsTheCard,
   required void Function(PaymentSource source) onSubmit,
-  required VoidCallback onTouched,
 }) => _MockForm(
   amountLabel: amountLabel,
   savedCard: savedCard,
@@ -70,7 +66,6 @@ Widget mockEmbeddedCheckout(
   error: error,
   errorIsTheCard: errorIsTheCard,
   onSubmit: onSubmit,
-  onTouched: onTouched,
 );
 
 class _MockForm extends StatefulWidget {
@@ -81,7 +76,6 @@ class _MockForm extends StatefulWidget {
     required this.error,
     required this.errorIsTheCard,
     required this.onSubmit,
-    required this.onTouched,
   });
 
   final String? amountLabel;
@@ -90,7 +84,6 @@ class _MockForm extends StatefulWidget {
   final String? error;
   final bool errorIsTheCard;
   final void Function(PaymentSource source) onSubmit;
-  final VoidCallback onTouched;
 
   @override
   State<_MockForm> createState() => _MockFormState();
@@ -103,11 +96,6 @@ class _MockFormState extends State<_MockForm> {
   bool _useOther = false;
   bool _save = false;
   int _test = 0;
-
-  void _touch(VoidCallback change) {
-    setState(change);
-    widget.onTouched();
-  }
 
   /// A saved card that has not expired is the default; an expired one is only informative.
   SavedCard? get _usable {
@@ -184,7 +172,7 @@ class _MockFormState extends State<_MockForm> {
       initialValue: _test,
       decoration: const InputDecoration(labelText: 'Tarjeta de prueba de Stripe'),
       items: [for (var i = 0; i < _testCards.length; i++) DropdownMenuItem(value: i, child: Text(_testCards[i].$1))],
-      onChanged: (value) => _touch(() => _test = value ?? 0),
+      onChanged: (value) => setState(() => _test = value ?? 0),
     ),
     const SizedBox(height: 12),
     TextFormField(
@@ -196,7 +184,7 @@ class _MockFormState extends State<_MockForm> {
     const SizedBox(height: 4),
     CheckboxListTile(
       value: _save,
-      onChanged: (value) => _touch(() => _save = value ?? false),
+      onChanged: (value) => setState(() => _save = value ?? false),
       contentPadding: EdgeInsets.zero,
       controlAffinity: ListTileControlAffinity.leading,
       title: const Text('Guardar esta tarjeta para próximas compras', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
