@@ -86,7 +86,11 @@ class _MedicalBookingAppState extends State<MedicalBookingApp> {
       builder: (context, child) {
         final status = widget.dependencies.backendStatus;
         if (status == null) return child ?? const SizedBox.shrink();
-        return BackendStatusBanner(status: status, child: child);
+        return BackendStatusBanner(
+          status: status,
+          readOnly: widget.dependencies.readOnlyNotice,
+          child: child,
+        );
       },
     ),
   );
