@@ -44,6 +44,9 @@ class _DeclarationFormState extends State<DeclarationForm> {
   final _cie11 = TextEditingController();
   final _cie11Focus = FocusNode();
   CatalogOption? _cie11Option;
+  // The catalog's first entries, loaded once and shown when the code field is focused and empty.
+  static const _cie11Suggestions = 5;
+  Future<List<CatalogOption>>? _cie11Top;
   final _name = TextEditingController();
   final _dose = TextEditingController();
   final _frequency = TextEditingController();
@@ -68,7 +71,25 @@ class _DeclarationFormState extends State<DeclarationForm> {
   int _generation = 0;
 
   @override
+  void initState() {
+    super.initState();
+    _cie11Focus.addListener(_onCie11FocusChange);
+  }
+
+  void _onCie11FocusChange() {
+    if (_cie11Focus.hasFocus && _blankToNull(_cie11.text) == null) _refreshCie11Suggestions();
+  }
+
+  // Autocomplete recomputes its options only when the text changes, so focusing an empty field
+  // would show nothing. A round trip through a blank value makes it ask for the top suggestions.
+  void _refreshCie11Suggestions() {
+    _cie11.value = const TextEditingValue(text: ' ', selection: TextSelection.collapsed(offset: 1));
+    _cie11.value = TextEditingValue.empty;
+  }
+
+  @override
   void dispose() {
+    _cie11Focus.removeListener(_onCie11FocusChange);
     for (final c in [
       _reaction,
       _description,
@@ -311,13 +332,20 @@ class _DeclarationFormState extends State<DeclarationForm> {
     _cie11Picker(problems),
   ];
 
-  /// The CIE-11 code is searched in the catalog and picked from its results (at least two letters typed).
+  /// The CIE-11 code is picked from the catalog: the first five entries when the field is empty,
+  /// and search results once at least two letters are typed.
   Widget _cie11Picker(Set<String> problems) => Autocomplete<CatalogOption>(
     textEditingController: _cie11,
     focusNode: _cie11Focus,
     displayStringForOption: _cie11Label,
+    // Room for the five suggestions without scrolling (the default panel shows about four rows).
+    optionsMaxHeight: 280,
     optionsBuilder: (value) async {
       final query = value.text.trim();
+      if (query.isEmpty) {
+        final top = _cie11Top ??= widget.catalog('cie11');
+        return (await top).take(_cie11Suggestions).toList();
+      }
       if (query.length < 2) return const <CatalogOption>[];
       return widget.catalog('cie11', query: query);
     },

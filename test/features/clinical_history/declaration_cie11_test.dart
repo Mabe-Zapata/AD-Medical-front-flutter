@@ -8,14 +8,30 @@ Future<List<CatalogOption>> _catalog(String name, {String? query}) async {
   return const [CatalogOption(code: 'BA00', name: 'Asma')];
 }
 
-Future<List<Declaration>> _pumpForm(WidgetTester tester, List<Declaration> sent) async {
+Future<List<CatalogOption>> _sixCodes(String name, {String? query}) async {
+  if (name != 'cie11') return const [];
+  return const [
+    CatalogOption(code: 'BA00', name: 'Asma'),
+    CatalogOption(code: 'BA01', name: 'Bronquitis'),
+    CatalogOption(code: 'BA02', name: 'Cefalea'),
+    CatalogOption(code: 'BA03', name: 'Dermatitis'),
+    CatalogOption(code: 'BA04', name: 'Epilepsia'),
+    CatalogOption(code: 'BA05', name: 'Faringitis'),
+  ];
+}
+
+Future<List<Declaration>> _pumpForm(
+  WidgetTester tester,
+  List<Declaration> sent, {
+  Future<List<CatalogOption>> Function(String, {String? query}) catalog = _catalog,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
           child: DeclarationForm(
             kind: HistoryKind.antecedent,
-            catalog: _catalog,
+            catalog: catalog,
             today: DateTime(2026, 11, 30),
             onSubmit: (declaration) async => sent.add(declaration),
           ),
@@ -41,6 +57,18 @@ void main() {
 
     expect(sent, hasLength(1));
     expect((sent.single as AntecedentDeclaration).cie11, 'BA00');
+  });
+
+  testWidgets('focusing an empty code field suggests the first five catalog codes', (tester) async {
+    await _pumpForm(tester, [], catalog: _sixCodes);
+
+    await tester.tap(find.byType(TextField).at(2));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining(' · '), findsNWidgets(5));
+    expect(find.text('BA00 · Asma'), findsOneWidget);
+    expect(find.text('BA04 · Epilepsia'), findsOneWidget);
+    expect(find.text('BA05 · Faringitis'), findsNothing);
   });
 
   testWidgets('a code typed without picking it is refused and never sent', (tester) async {
