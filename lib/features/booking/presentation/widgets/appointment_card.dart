@@ -89,13 +89,13 @@ class AppointmentCard extends StatelessWidget {
     final actions = [
       if (onPay != null && pending && !inProcess)
         FilledButton.icon(onPressed: onPay, icon: const Icon(Icons.lock_outline, size: 18), label: const Text('Pagar ahora')),
-      if (onCheckPayment != null && inProcess)
+      if (onCheckPayment != null && pending)
         TextButton(onPressed: onCheckPayment, child: const Text('Verificar pago')),
       if (onRefund != null && a.status == AppointmentStatus.cancelled)
         TextButton(onPressed: onRefund, child: const Text('Pedir reembolso')),
       if (onConsultation != null && a.status == AppointmentStatus.completed)
         TextButton(onPressed: onConsultation, child: const Text('Ver consulta')),
-      if (onCancel != null && a.cancellableAt(DateTime.now()) && !inProcess)
+      if (onCancel != null && a.cancellableAt(DateTime.now()) && !inProcess && !(pending && onCheckPayment != null))
         TextButton(
           onPressed: onCancel,
           style: TextButton.styleFrom(foregroundColor: Tokens.danger),
