@@ -8,6 +8,7 @@ import 'package:medicalbooking_portal/app/dependencies.dart';
 import 'package:medicalbooking_portal/app/routes.dart';
 import 'package:medicalbooking_portal/core/design/theme.dart';
 import 'package:medicalbooking_portal/features/auth/presentation/controllers/session_controller.dart';
+import 'package:medicalbooking_portal/shared/presentation/molecules/backend_status_banner.dart';
 import 'package:medicalbooking_portal/shared/presentation/organisms/site_header.dart';
 
 /// Lets every pointer (mouse drag, touch, trackpad, stylus) scroll and keeps
@@ -45,6 +46,7 @@ class _MedicalBookingAppState extends State<MedicalBookingApp> {
     super.initState();
     _wasSignedIn = widget.dependencies.session.patient != null;
     widget.dependencies.session.addListener(_onSessionChanged);
+    widget.dependencies.backendStatus?.start();
   }
 
   @override
@@ -81,6 +83,11 @@ class _MedicalBookingAppState extends State<MedicalBookingApp> {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       onGenerateInitialRoutes: _router.initialRoutes,
       onGenerateRoute: _router.onGenerateRoute,
+      builder: (context, child) {
+        final status = widget.dependencies.backendStatus;
+        if (status == null) return child ?? const SizedBox.shrink();
+        return BackendStatusBanner(status: status, child: child);
+      },
     ),
   );
 }
