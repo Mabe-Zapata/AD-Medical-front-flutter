@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/services.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -148,7 +149,10 @@ void main() {
       expect(find.text('¿Seguro que deseas salir?'), findsOneWidget);
       expect(find.text('No se enviará el pago.'), findsOneWidget);
 
-      await tapText(tester, find.text('Seguir pagando'));
+      // Esc closes the question without leaving: the form stays open.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('¿Seguro que deseas salir?'), findsNothing);
       expect(find.text('Pagar cita'), findsOneWidget);
 
       await tapText(tester, find.byIcon(Icons.close));

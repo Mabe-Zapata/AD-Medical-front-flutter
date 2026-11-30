@@ -45,10 +45,8 @@ class _PaymentDialogState extends State<PaymentDialog> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('¿Seguro que deseas salir?'),
         content: const Text('No se enviará el pago.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Seguir pagando')),
-          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Salir')),
-        ],
+        // Only "Salir" is offered: tapping outside or pressing Esc closes the question and keeps the form open.
+        actions: [FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Salir'))],
       ),
     );
     if (leave == true && mounted) Navigator.of(context).pop();
