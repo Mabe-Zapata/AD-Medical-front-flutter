@@ -42,6 +42,8 @@ class _DeclarationFormState extends State<DeclarationForm> {
   final _description = TextEditingController();
   final _relative = TextEditingController();
   final _cie11 = TextEditingController();
+  final _cie11Focus = FocusNode();
+  CatalogOption? _cie11Option;
   final _name = TextEditingController();
   final _dose = TextEditingController();
   final _frequency = TextEditingController();
@@ -82,6 +84,7 @@ class _DeclarationFormState extends State<DeclarationForm> {
     ]) {
       c.dispose();
     }
+    _cie11Focus.dispose();
     super.dispose();
   }
 
@@ -121,9 +124,14 @@ class _DeclarationFormState extends State<DeclarationForm> {
           type: _type,
           description: _description.text.trim(),
           relative: _blankToNull(_relative.text),
-          cie11: _blankToNull(_cie11.text),
+          cie11: _cie11Option?.code,
         );
-        return (declaration: declaration, problems: validateDeclaration(declaration, today).toSet());
+        // Text typed in the code field must be picked from the catalog: a typed code that was not picked is refused.
+        final cie11Unpicked = _blankToNull(_cie11.text) != null && _cie11Option == null;
+        return (
+          declaration: declaration,
+          problems: {...validateDeclaration(declaration, today), if (cie11Unpicked) 'cie11'},
+        );
       case HistoryKind.medication:
         final start = _day(_startDate.text);
         final declaration = MedicationDeclaration(
@@ -205,6 +213,7 @@ class _DeclarationFormState extends State<DeclarationForm> {
     _substance = null;
     _vaccine = null;
     _severity = null;
+    _cie11Option = null;
     _doseUnit = null;
     _type = 'PERSONAL';
     _submitted = false;
@@ -299,13 +308,36 @@ class _DeclarationFormState extends State<DeclarationForm> {
       maxLength: relativeMax,
     ),
     _gap,
-    _text(
-      _cie11,
-      'Código CIE-11 (opcional, por ejemplo BA00)',
-      error: _errorFor(problems, const ['cie11', 'cie11Spaces']),
-      maxLength: 12,
-    ),
+    _cie11Picker(problems),
   ];
+
+  /// The CIE-11 code is searched in the catalog and picked from its results (at least two letters typed).
+  Widget _cie11Picker(Set<String> problems) => Autocomplete<CatalogOption>(
+    textEditingController: _cie11,
+    focusNode: _cie11Focus,
+    displayStringForOption: _cie11Label,
+    optionsBuilder: (value) async {
+      final query = value.text.trim();
+      if (query.length < 2) return const <CatalogOption>[];
+      return widget.catalog('cie11', query: query);
+    },
+    onSelected: (option) => setState(() => _cie11Option = option),
+    fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) => TextField(
+      controller: controller,
+      focusNode: focusNode,
+      maxLength: 60,
+      decoration: InputDecoration(
+        labelText: 'Código CIE-11 (opcional): escribe y elige de la lista',
+        errorText: _errorFor(problems, const ['cie11', 'cie11Spaces']),
+      ),
+      onChanged: (text) {
+        final picked = _cie11Option;
+        if (picked != null && text != _cie11Label(picked)) setState(() => _cie11Option = null);
+      },
+    ),
+  );
+
+  static String _cie11Label(CatalogOption option) => '${option.code} · ${option.name}';
 
   List<Widget> _medicationFields(Set<String> problems) => [
     _text(
